@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CSV Point Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --border: #1e3a1e;
+    --green: #39ff14;
+    --green-dim: #1a6b08;
+    --amber: #ffb000;
+    --cyan: #00fff0;
+    --magenta: #ff2d78;
+    --blue: #3d9fff;
+    --white: #d0d0d0;
+    --scan: rgba(57,255,20,0.03);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* CRT scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+  }
+
+  .status {
+    font-size: 11px;
+    color: var(--green-dim);
+    letter-spacing: 2px;
+  }
+
+  .status .blink {
+    animation: blink 1.2s step-end infinite;
+    color: var(--green);
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    height: calc(100vh - 45px);
+  }
+
+  /* ─── LEFT PANEL ─── */
+  .sidebar {
+    width: 300px;
+    min-width: 260px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .section {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+
+  .section-title {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--green-dim);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  textarea {
+    width: 100%;
+    height: 160px;
+    background: #050505;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 8px;
+    resize: none;
+    outline: none;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus { border-color: var(--green-dim); }
+  textarea::placeholder { color: #1a3a1a; }
+
+  .btn-row { display: flex; gap: 6px; margin-top: 8px; }
+
+  button {
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  button:hover {
+    background: rgba(57,255,20,0.08);
+    border-color: var(--green);
+    box-shadow: 0 0 8px rgba(57,255,20,0.2);
+  }
+
+  button.primary {
+    border-color: var(--green);
+    background: rgba(57,255,20,0.06);
+    flex: 1;
+  }
+
+  /* Image tabs */
+  .img-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .tab {
+    font-size: 10px;
+    padding: 4px 8px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    color: var(--green-dim);
+    background: transparent;
+    transition: all 0.15s;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(57,255,20,0.07);
+    box-shadow: 0 0 6px rgba(57,255,20,0.15);
+  }
+
+  /* Legend */
+  .legend-list { display: flex; flex-direction: column; gap: 5px; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0.6;
+    transition: opacity 0.2s;
+  }
+
+  .legend-item.active { opacity: 1; }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    border-radius: 1px;
+  }
+
+  .legend-count {
+    margin-left: auto;
+    font-size: 9px;
+    color: var(--green-dim);
+  }
+
+  /* Controls */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    background: var(--border);
+    height: 2px;
+    width: 100px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 10px;
+    background: var(--green);
+    border-radius: 0;
+    box-shadow: 0 0 4px var(--green);
+  }
+
+  .toggle-btn {
+    font-size: 9px;
+    padding: 3px 8px;
+    letter-spacing: 2px;
+  }
+
+  .toggle-btn.on {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(57,255,20,0.1);
+  }
+
+  /* Stats */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .stat {
+    background: #050505;
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+  }
+
+  .stat-label { font-size: 9px; color: var(--green-dim); letter-spacing: 1px; }
+  .stat-val { font-size: 14px; color: var(--green); margin-top: 2px; }
+
+  .sidebar-bottom {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* ─── CANVAS AREA ─── */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* radial glow behind canvas */
+  .canvas-area::before {
+    content: '';
+    position: absolute;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(57,255,20,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  canvas {
+    border: 1px solid var(--border);
+    box-shadow:
+      0 0 30px rgba(57,255,20,0.06),
+      0 0 1px var(--green-dim) inset;
+    display: block;
+  }
+
+  .canvas-label {
+    position: absolute;
+    bottom: 16px;
+    right: 20px;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--green-dim);
+    text-transform: uppercase;
+  }
+
+  .axis-label {
+    position: absolute;
+    font-size: 9px;
+    color: var(--green-dim);
+    letter-spacing: 2px;
+  }
+  .axis-x { bottom: 16px; left: 50%; transform: translateX(-50%); }
+  .axis-y { left: 16px; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+
+  .no-data {
+    position: absolute;
+    text-align: center;
+    color: var(--green-dim);
+    font-size: 13px;
+    letter-spacing: 2px;
+    line-height: 2;
+    pointer-events: none;
+  }
+
+  .no-data .big { font-family: 'Orbitron', monospace; font-size: 11px; color: var(--green-dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">POINTFIELD // 3D</div>
+  <div class="status">SYS_READY <span class="blink">█</span></div>
+</header>
+
+<div class="layout">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+
+    <div class="section">
+      <div class="section-title">CSV Input</div>
+      <textarea id="csvInput" placeholder="Paste CSV here&#10;file,width,height,x,y,class&#10;..."></textarea>
+      <div class="btn-row">
+        <button class="primary" onclick="parseAndLoad()">▶ LOAD</button>
+        <button onclick="loadDemo()">DEMO</button>
+        <button onclick="clearAll()">CLR</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Image</div>
+      <div class="img-tabs" id="imgTabs"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Controls</div>
+      <div class="ctrl-row">
+        <span>ROTATE</span>
+        <button class="toggle-btn on" id="rotBtn" onclick="toggleRotate()">ON</button>
+      </div>
+      <div class="ctrl-row">
+        <span>SPEED</span>
+        <input type="range" id="speedSlider" min="1" max="20" value="6" oninput="updateSpeed()">
+      </div>
+      <div class="ctrl-row">
+        <span>DEPTH Z</span>
+        <input type="range" id="dzSlider" min="5" max="40" value="18" oninput="updateDz()">
+      </div>
+      <div class="ctrl-row">
+        <span>PT SIZE</span>
+        <input type="range" id="sizeSlider" min="2" max="20" value="7">
+      </div>
+      <div class="ctrl-row">
+        <span>CONNECT</span>
+        <button class="toggle-btn" id="lineBtn" onclick="toggleLines()">OFF</button>
+      </div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="section">
+        <div class="section-title">Classes</div>
+        <div class="legend-list" id="legend"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Stats</div>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">POINTS</div>
+            <div class="stat-val" id="statPoints">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">CLASSES</div>
+            <div class="stat-val" id="statClasses">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">IMAGES</div>
+            <div class="stat-val" id="statImages">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">ANGLE</div>
+            <div class="stat-val" id="statAngle">0°</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── CANVAS ── -->
+  <div class="canvas-area">
+    <canvas id="game" width="680" height="600"></canvas>
+    <div class="canvas-label">3D PROJECTION VIEW</div>
+    <div class="axis-label axis-x">X AXIS</div>
+    <div class="axis-label axis-y">Y AXIS</div>
+    <div class="no-data" id="noData">
+      <div class="big">NO DATA LOADED</div>
+      Paste CSV and press LOAD<br>or press DEMO
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── Color palette for classes ───────────────────────────────────────────────
+const CLASS_PALETTE = [
+  '#39ff14', '#ffb000', '#00fff0', '#ff2d78',
+  '#3d9fff', '#bf5fff', '#ff6f00', '#00ff99',
+  '#ff3f3f', '#ffe500',
+];
+
+// ─── State ───────────────────────────────────────────────────────────────────
+let allRows = [];           // parsed CSV rows
+let activeImage = null;
+let activeClasses = new Set();
+let classColors = {};
+let vsActive = [];          // current vertices [{x,y,z,cls}]
+let rotating = true;
+let showLines = false;
+let speedMult = 1;
+let dz = 1.8;
+
+const game = document.getElementById('game');
+const ctx = game.getContext('2d');
+const BACKGROUND = '#0a0a0a';
+let angle = 0;
+const FPS = 60;
+
+// ─── CSV Parsing ─────────────────────────────────────────────────────────────
+function parseCSV(raw) {
+  const lines = raw.trim().split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const header = lines[0].toLowerCase().split(',');
+  const fi = header.indexOf('file');
+  const wi = header.indexOf('width');
+  const hi = header.indexOf('height');
+  const xi = header.indexOf('x');
+  const yi = header.indexOf('y');
+  const ci = header.indexOf('class');
+  if ([fi,wi,hi,xi,yi,ci].some(i => i < 0)) {
+    alert('CSV must have columns: file, width, height, x, y, class');
+    return [];
+  }
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',');
+    if (cols.length < 6) continue;
+    rows.push({
+      file: cols[fi].trim(),
+      width: parseFloat(cols[wi]),
+      height: parseFloat(cols[hi]),
+      x: parseFloat(cols[xi]),
+      y: parseFloat(cols[yi]),
+      cls: cols[ci].trim(),
+    });
+  }
+  return rows;
+}
+
+function csvToVertex(row) {
+  // Normalize pixel coords to -1..1 range
+  return {
+    x: (row.x / row.width) * 2 - 1,
+    y: -((row.y / row.height) * 2 - 1),  // flip Y (canvas y goes down)
+    z: 0,
+    cls: row.cls,
+  };
+}
+
+// ─── UI Updates ──────────────────────────────────────────────────────────────
+function buildUI() {
+  // Gather images and classes
+  const images = [...new Set(allRows.map(r => r.file))];
+  const classes = [...new Set(allRows.map(r => r.cls))];
+
+  // Assign colors
+  classColors = {};
+  classes.forEach((c, i) => { classColors[c] = CLASS_PALETTE[i % CLASS_PALETTE.length]; });
+  activeClasses = new Set(classes);
+
+  // Image tabs
+  const tabEl = document.getElementById('imgTabs');
+  tabEl.innerHTML = '';
+  images.forEach((img, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (i === 0 ? ' active' : '');
+    btn.textContent = img;
+    btn.title = img;
+    btn.onclick = () => selectImage(img, btn);
+    tabEl.appendChild(btn);
+  });
+
+  activeImage = images[0] || null;
+
+  // Legend
+  buildLegend();
+
+  // Stats
+  document.getElementById('statImages').textContent = images.length;
+  document.getElementById('statClasses').textContent = classes.length;
+
+  refreshPoints();
+  document.getElementById('noData').style.display = 'none';
+}
+
+function buildLegend() {
+  const legEl = document.getElementById('legend');
+  legEl.innerHTML = '';
+  Object.entries(classColors).forEach(([cls, color]) => {
+    const count = allRows.filter(r =>
+      r.file === activeImage && r.cls === cls
+    ).length;
+    const item = document.createElement('div');
+    item.className = 'legend-item' + (activeClasses.has(cls) ? ' active' : '');
+    item.innerHTML = `
+      <div class="legend-dot" style="background:${color};box-shadow:0 0 5px ${color}"></div>
+      <span style="color:${color}">${cls}</span>
+      <span class="legend-count">${count}pt</span>
+    `;
+    item.onclick = () => toggleClass(cls, item);
+    legEl.appendChild(item);
+  });
+}
+
+function selectImage(img, btn) {
+  activeImage = img;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  buildLegend();
+  refreshPoints();
+}
+
+function toggleClass(cls, item) {
+  if (activeClasses.has(cls)) {
+    activeClasses.delete(cls);
+    item.classList.remove('active');
+  } else {
+    activeClasses.add(cls);
+    item.classList.add('active');
+  }
+  refreshPoints();
+}
+
+function refreshPoints() {
+  const rows = allRows.filter(r =>
+    r.file === activeImage && activeClasses.has(r.cls)
+  );
+  vsActive = rows.map(csvToVertex);
+  document.getElementById('statPoints').textContent = vsActive.length;
+}
+
+// ─── Rendering pipeline (from your original code) ────────────────────────────
+function clear() {
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, game.width, game.height);
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(30,58,30,0.3)';
+  ctx.lineWidth = 0.5;
+  const step = 60;
+  for (let x = 0; x < game.width; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, game.height); ctx.stroke();
+  }
+  for (let y = 0; y < game.height; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(game.width, y); ctx.stroke();
+  }
+}
+
+function screen(p) {
+  return {
+    x: (p.x + 1) / 2 * game.width,
+    y: (1 - (p.y + 1) / 2) * game.height,
+  };
+}
+
+function project({x, y, z}) {
+  return { x: x / z, y: y / z };
+}
+
+function translate_z({x, y, z}, _dz) {
+  return { x, y, z: z + _dz };
+}
+
+function rotate_xz({x, y, z}, a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return { x: x*c - z*s, y, z: x*s + z*c };
+}
+
+function drawPoint(sp, color, size) {
+  const s = size;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = color;
+  ctx.fillRect(sp.x - s/2, sp.y - s/2, s, s);
+  ctx.shadowBlur = 0;
+}
+
+function drawLine(p1, p2, color) {
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = color + '44';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 3;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+// ─── Frame loop ──────────────────────────────────────────────────────────────
+function frame() {
+  const dt = 1 / FPS;
+  if (rotating) angle += Math.PI * 0.15 * dt * speedMult;
+
+  clear();
+
+  // Draw crosshair origin
+  const origin = screen(project(translate_z({x:0, y:0, z:0}, dz)));
+  ctx.strokeStyle = 'rgba(57,255,20,0.1)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(origin.x - 20, origin.y); ctx.lineTo(origin.x + 20, origin.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(origin.x, origin.y - 20); ctx.lineTo(origin.x, origin.y + 20); ctx.stroke();
+
+  const ptSize = parseInt(document.getElementById('sizeSlider').value);
+
+  if (vsActive.length > 0) {
+    // Compute screen positions for all vertices
+    const screenPts = vsActive.map(v => {
+      const rot = rotate_xz(v, angle);
+      const tr = translate_z(rot, dz);
+      return { sp: screen(project(tr)), cls: v.cls };
+    });
+
+    // Draw lines between consecutive same-class points
+    if (showLines) {
+      for (let i = 0; i < screenPts.length - 1; i++) {
+        if (screenPts[i].cls === screenPts[i+1].cls) {
+          drawLine(screenPts[i].sp, screenPts[i+1].sp, classColors[screenPts[i].cls] || '#39ff14');
+        }
+      }
+    }
+
+    // Draw points
+    for (const {sp, cls} of screenPts) {
+      drawPoint(sp, classColors[cls] || '#39ff14', ptSize);
+    }
+  }
+
+  // Update angle display
+  document.getElementById('statAngle').textContent =
+    (((angle * 180 / Math.PI) % 360 + 360) % 360).toFixed(0) + '°';
+
+  setTimeout(frame, 1000 / FPS);
+}
+
+// ─── Control handlers ─────────────────────────────────────────────────────────
+function toggleRotate() {
+  rotating = !rotating;
+  const btn = document.getElementById('rotBtn');
+  btn.textContent = rotating ? 'ON' : 'OFF';
+  btn.classList.toggle('on', rotating);
+}
+
+function toggleLines() {
+  showLines = !showLines;
+  const btn = document.getElementById('lineBtn');
+  btn.textContent = showLines ? 'ON' : 'OFF';
+  btn.classList.toggle('on', showLines);
+}
+
+function updateSpeed() {
+  speedMult = parseInt(document.getElementById('speedSlider').value) / 6;
+}
+
+function updateDz() {
+  dz = parseInt(document.getElementById('dzSlider').value) / 10;
+}
+
+function parseAndLoad() {
+  const raw = document.getElementById('csvInput').value;
+  allRows = parseCSV(raw);
+  if (allRows.length) buildUI();
+}
+
+function clearAll() {
+  allRows = [];
+  vsActive = [];
+  document.getElementById('csvInput').value = '';
+  document.getElementById('imgTabs').innerHTML = '';
+  document.getElementById('legend').innerHTML = '';
+  document.getElementById('statPoints').textContent = '0';
+  document.getElementById('statClasses').textContent = '0';
+  document.getElementById('statImages').textContent = '0';
+  document.getElementById('noData').style.display = '';
+}
+
+const DEMO_CSV = `file,width,height,x,y,class
+Demo1.JPG,1322,1126,350.171,362.143,another class
+Demo1.JPG,1322,1126,230.202,391.226,another class
+Demo1.JPG,1322,1126,281.098,456.664,another class
+Demo1.JPG,1322,1126,148.405,498.471,points
+Demo1.JPG,1322,1126,128.41,442.122,points
+Demo1.JPG,1322,1126,391.979,442.122,points
+Demo1.JPG,1322,1126,735.526,273.075,points
+Demo1.JPG,1322,1126,722.802,449.393,points
+Demo1.JPG,1322,1126,853.677,282.163,points
+Demo1.JPG,1322,1126,330.997,128.883,points
+Demo1.JPG,1322,1126,330.997,313.062,points
+Demo1.JPG,1322,1126,604.529,240.12,points
+school.JPG,1640,1266,798.041,176.744,cookies
+school.JPG,1640,1266,515.016,223.102,cookies
+school.JPG,1640,1266,539.415,310.937,cookies
+school.JPG,1640,1266,807.801,276.779,cookies
+school.JPG,1640,1266,1134.74,298.738,cookies
+school.JPG,1640,1266,1134.74,245.061,cookies
+school.JPG,1640,1266,973.778,299.969,cookies
+school.JPG,1640,1266,993.367,306.331,cookies
+school.JPG,1640,1266,1012.63,309.541,cookies
+school.JPG,1640,1266,1031.89,312.752,cookies`;
+
+function loadDemo() {
+  document.getElementById('csvInput').value = DEMO_CSV;
+  parseAndLoad();
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+updateDz();
+frame();
+</script>
+</body>
+</html>
