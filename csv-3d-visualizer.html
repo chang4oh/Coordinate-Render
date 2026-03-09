@@ -433,26 +433,26 @@
 </div>
 
 <script>
-// ─── Color palette for classes ───────────────────────────────────────────────
+// ─── Fallback palette (used only when CSV has no r,g,b columns) ──────────────
 const CLASS_PALETTE = [
-  '#39ff14', '#ffb000', '#00fff0', '#ff2d78',
-  '#3d9fff', '#bf5fff', '#ff6f00', '#00ff99',
-  '#ff3f3f', '#ffe500',
+  '#39ff14','#ffb000','#00fff0','#ff2d78',
+  '#3d9fff','#bf5fff','#ff6f00','#00ff99','#ff3f3f','#ffe500',
 ];
 
 // ─── State ───────────────────────────────────────────────────────────────────
-let allRows = [];           // parsed CSV rows
+let allRows    = [];        // parsed CSV rows
 let activeImage = null;
 let activeClasses = new Set();
-let classColors = {};
-let vsActive = [];          // current vertices [{x,y,z,cls}]
-let rotating = true;
-let showLines = false;
-let speedMult = 1;
-let dz = 1.8;
+// classRepColor[cls] = avg rgb string for legend display
+let classRepColor = {};
+let vsActive   = [];        // [{x,y,z,cls,color}]
+let rotating   = true;
+let showLines  = false;
+let speedMult  = 1;
+let dz         = 1.8;
 
 const game = document.getElementById('game');
-const ctx = game.getContext('2d');
+const ctx  = game.getContext('2d');
 const BACKGROUND = '#0a0a0a';
 let angle = 0;
 const FPS = 60;
@@ -461,52 +461,81 @@ const FPS = 60;
 function parseCSV(raw) {
   const lines = raw.trim().split('\n').map(l => l.trim()).filter(Boolean);
   if (!lines.length) return [];
-  const header = lines[0].toLowerCase().split(',');
+
+  const header = lines[0].toLowerCase().split(',').map(h => h.trim());
   const fi = header.indexOf('file');
   const wi = header.indexOf('width');
   const hi = header.indexOf('height');
   const xi = header.indexOf('x');
   const yi = header.indexOf('y');
   const ci = header.indexOf('class');
-  if ([fi,wi,hi,xi,yi,ci].some(i => i < 0)) {
+  // r,g,b are optional
+  const ri = header.indexOf('r');
+  const gi = header.indexOf('g');
+  const bi = header.indexOf('b');
+  const hasRGB = ri >= 0 && gi >= 0 && bi >= 0;
+
+  if ([fi, wi, hi, xi, yi, ci].some(i => i < 0)) {
     alert('CSV must have columns: file, width, height, x, y, class');
     return [];
   }
+
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
     const cols = lines[i].split(',');
     if (cols.length < 6) continue;
     rows.push({
-      file: cols[fi].trim(),
-      width: parseFloat(cols[wi]),
+      file:   cols[fi].trim(),
+      width:  parseFloat(cols[wi]),
       height: parseFloat(cols[hi]),
-      x: parseFloat(cols[xi]),
-      y: parseFloat(cols[yi]),
-      cls: cols[ci].trim(),
+      x:      parseFloat(cols[xi]),
+      y:      parseFloat(cols[yi]),
+      cls:    cols[ci].trim(),
+      r:      hasRGB ? Math.min(255, Math.max(0, parseInt(cols[ri]) || 0)) : null,
+      g:      hasRGB ? Math.min(255, Math.max(0, parseInt(cols[gi]) || 0)) : null,
+      b:      hasRGB ? Math.min(255, Math.max(0, parseInt(cols[bi]) || 0)) : null,
+      hasRGB,
     });
   }
   return rows;
 }
 
-function csvToVertex(row) {
-  // Normalize pixel coords to -1..1 range
+// Compute average rgb for a class (scoped to a specific image, or all rows)
+function avgClassColor(cls, imageFile) {
+  const pts = allRows.filter(r =>
+    r.cls === cls && r.hasRGB && (imageFile ? r.file === imageFile : true)
+  );
+  if (!pts.length) return null;
+  const sum = pts.reduce((a, r) => ({ r: a.r+r.r, g: a.g+r.g, b: a.b+r.b }), {r:0,g:0,b:0});
+  return `rgb(${Math.round(sum.r/pts.length)},${Math.round(sum.g/pts.length)},${Math.round(sum.b/pts.length)})`;
+}
+
+function csvToVertex(row, fallbackColor) {
+  const color = row.hasRGB
+    ? `rgb(${row.r},${row.g},${row.b})`
+    : fallbackColor;
   return {
-    x: (row.x / row.width) * 2 - 1,
-    y: -((row.y / row.height) * 2 - 1),  // flip Y (canvas y goes down)
-    z: 0,
-    cls: row.cls,
+    x:     (row.x / row.width)  * 2 - 1,
+    y:    -((row.y / row.height) * 2 - 1),   // flip Y (canvas y goes down)
+    z:     0,
+    cls:   row.cls,
+    color,
   };
 }
 
-// ─── UI Updates ──────────────────────────────────────────────────────────────
+// ─── UI ───────────────────────────────────────────────────────────────────────
 function buildUI() {
-  // Gather images and classes
-  const images = [...new Set(allRows.map(r => r.file))];
+  const images  = [...new Set(allRows.map(r => r.file))];
   const classes = [...new Set(allRows.map(r => r.cls))];
+  const hasRGB  = allRows.some(r => r.hasRGB);
 
-  // Assign colors
-  classColors = {};
-  classes.forEach((c, i) => { classColors[c] = CLASS_PALETTE[i % CLASS_PALETTE.length]; });
+  // Build class rep colors (avg RGB per class, or fallback palette)
+  classRepColor = {};
+  classes.forEach((cls, i) => {
+    const avg = avgClassColor(cls);
+    classRepColor[cls] = avg || CLASS_PALETTE[i % CLASS_PALETTE.length];
+  });
+
   activeClasses = new Set(classes);
 
   // Image tabs
@@ -523,11 +552,9 @@ function buildUI() {
 
   activeImage = images[0] || null;
 
-  // Legend
   buildLegend();
 
-  // Stats
-  document.getElementById('statImages').textContent = images.length;
+  document.getElementById('statImages').textContent  = images.length;
   document.getElementById('statClasses').textContent = classes.length;
 
   refreshPoints();
@@ -537,16 +564,34 @@ function buildUI() {
 function buildLegend() {
   const legEl = document.getElementById('legend');
   legEl.innerHTML = '';
-  Object.entries(classColors).forEach(([cls, color]) => {
-    const count = allRows.filter(r =>
-      r.file === activeImage && r.cls === cls
-    ).length;
+
+  // Collect all classes that appear in the current image
+  const imgClasses = [...new Set(
+    allRows.filter(r => r.file === activeImage).map(r => r.cls)
+  )];
+
+  imgClasses.forEach(cls => {
+    const allPts = allRows.filter(r => r.file === activeImage && r.cls === cls);
+    const count  = allPts.length;
+
+    // Re-compute avg color scoped to this image for accurate swatch
+    const avg = avgClassColor(cls, activeImage);
+    const repColor = avg || classRepColor[cls];
+
+    const isOn = activeClasses.has(cls);
     const item = document.createElement('div');
-    item.className = 'legend-item' + (activeClasses.has(cls) ? ' active' : '');
+    item.className = 'legend-item' + (isOn ? ' active' : '');
+    item.dataset.cls = cls;
+
+    // Swatch: show a mini gradient of actual point colors if RGB data present
+    const swatchStyle = avg
+      ? `background:${repColor};box-shadow:0 0 6px ${repColor}`
+      : `background:${repColor};box-shadow:0 0 5px ${repColor}`;
+
     item.innerHTML = `
-      <div class="legend-dot" style="background:${color};box-shadow:0 0 5px ${color}"></div>
-      <span style="color:${color}">${cls}</span>
-      <span class="legend-count">${count}pt</span>
+      <div class="legend-dot" style="${swatchStyle}"></div>
+      <span style="color:${repColor}">${cls}</span>
+      <span class="legend-count" style="color:${repColor}88">${count}pt</span>
     `;
     item.onclick = () => toggleClass(cls, item);
     legEl.appendChild(item);
@@ -573,18 +618,22 @@ function toggleClass(cls, item) {
 }
 
 function refreshPoints() {
+  // Gather classes that need a fallback palette color (no RGB)
+  const classes = [...new Set(allRows.map(r => r.cls))];
+  const fallbackMap = {};
+  classes.forEach((c, i) => { fallbackMap[c] = CLASS_PALETTE[i % CLASS_PALETTE.length]; });
+
   const rows = allRows.filter(r =>
     r.file === activeImage && activeClasses.has(r.cls)
   );
-  vsActive = rows.map(csvToVertex);
+  vsActive = rows.map(r => csvToVertex(r, fallbackMap[r.cls]));
   document.getElementById('statPoints').textContent = vsActive.length;
 }
 
-// ─── Rendering pipeline (from your original code) ────────────────────────────
+// ─── Rendering ───────────────────────────────────────────────────────────────
 function clear() {
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, game.width, game.height);
-  // Subtle grid
   ctx.strokeStyle = 'rgba(30,58,30,0.3)';
   ctx.lineWidth = 0.5;
   const step = 60;
@@ -602,34 +651,27 @@ function screen(p) {
     y: (1 - (p.y + 1) / 2) * game.height,
   };
 }
-
-function project({x, y, z}) {
-  return { x: x / z, y: y / z };
-}
-
-function translate_z({x, y, z}, _dz) {
-  return { x, y, z: z + _dz };
-}
-
-function rotate_xz({x, y, z}, a) {
+function project({x, y, z})        { return { x: x/z, y: y/z }; }
+function translate_z({x,y,z}, _dz) { return { x, y, z: z + _dz }; }
+function rotate_xz({x,y,z}, a) {
   const c = Math.cos(a), s = Math.sin(a);
   return { x: x*c - z*s, y, z: x*s + z*c };
 }
 
 function drawPoint(sp, color, size) {
-  const s = size;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 6;
-  ctx.fillStyle = color;
-  ctx.fillRect(sp.x - s/2, sp.y - s/2, s, s);
-  ctx.shadowBlur = 0;
+  ctx.shadowBlur  = 8;
+  ctx.fillStyle   = color;
+  ctx.fillRect(sp.x - size/2, sp.y - size/2, size, size);
+  ctx.shadowBlur  = 0;
 }
 
 function drawLine(p1, p2, color) {
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = color + '44';
+  // Extract rgb components to build a transparent version
+  ctx.lineWidth   = 1;
+  ctx.strokeStyle = color.replace('rgb(', 'rgba(').replace(')', ',0.3)');
   ctx.shadowColor = color;
-  ctx.shadowBlur = 3;
+  ctx.shadowBlur  = 3;
   ctx.beginPath();
   ctx.moveTo(p1.x, p1.y);
   ctx.lineTo(p2.x, p2.y);
@@ -637,53 +679,51 @@ function drawLine(p1, p2, color) {
   ctx.shadowBlur = 0;
 }
 
-// ─── Frame loop ──────────────────────────────────────────────────────────────
+// ─── Frame loop ───────────────────────────────────────────────────────────────
 function frame() {
-  const dt = 1 / FPS;
-  if (rotating) angle += Math.PI * 0.15 * dt * speedMult;
+  if (rotating) angle += Math.PI * 0.15 * (1/FPS) * speedMult;
 
   clear();
 
-  // Draw crosshair origin
-  const origin = screen(project(translate_z({x:0, y:0, z:0}, dz)));
+  // Crosshair
+  const origin = screen(project(translate_z({x:0,y:0,z:0}, dz)));
   ctx.strokeStyle = 'rgba(57,255,20,0.1)';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(origin.x - 20, origin.y); ctx.lineTo(origin.x + 20, origin.y); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(origin.x, origin.y - 20); ctx.lineTo(origin.x, origin.y + 20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(origin.x-20,origin.y); ctx.lineTo(origin.x+20,origin.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(origin.x,origin.y-20); ctx.lineTo(origin.x,origin.y+20); ctx.stroke();
 
   const ptSize = parseInt(document.getElementById('sizeSlider').value);
 
   if (vsActive.length > 0) {
-    // Compute screen positions for all vertices
-    const screenPts = vsActive.map(v => {
-      const rot = rotate_xz(v, angle);
-      const tr = translate_z(rot, dz);
-      return { sp: screen(project(tr)), cls: v.cls };
-    });
+    // Project all vertices once
+    const screenPts = vsActive.map(v => ({
+      sp:    screen(project(translate_z(rotate_xz(v, angle), dz))),
+      cls:   v.cls,
+      color: v.color,   // ← actual per-point RGB from CSV
+    }));
 
-    // Draw lines between consecutive same-class points
+    // Lines between consecutive same-class points
     if (showLines) {
       for (let i = 0; i < screenPts.length - 1; i++) {
         if (screenPts[i].cls === screenPts[i+1].cls) {
-          drawLine(screenPts[i].sp, screenPts[i+1].sp, classColors[screenPts[i].cls] || '#39ff14');
+          drawLine(screenPts[i].sp, screenPts[i+1].sp, screenPts[i].color);
         }
       }
     }
 
-    // Draw points
-    for (const {sp, cls} of screenPts) {
-      drawPoint(sp, classColors[cls] || '#39ff14', ptSize);
+    // Points — use per-point color directly
+    for (const {sp, color} of screenPts) {
+      drawPoint(sp, color, ptSize);
     }
   }
 
-  // Update angle display
   document.getElementById('statAngle').textContent =
-    (((angle * 180 / Math.PI) % 360 + 360) % 360).toFixed(0) + '°';
+    (((angle * 180/Math.PI) % 360 + 360) % 360).toFixed(0) + '°';
 
-  setTimeout(frame, 1000 / FPS);
+  setTimeout(frame, 1000/FPS);
 }
 
-// ─── Control handlers ─────────────────────────────────────────────────────────
+// ─── Controls ────────────────────────────────────────────────────────────────
 function toggleRotate() {
   rotating = !rotating;
   const btn = document.getElementById('rotBtn');
@@ -698,13 +738,8 @@ function toggleLines() {
   btn.classList.toggle('on', showLines);
 }
 
-function updateSpeed() {
-  speedMult = parseInt(document.getElementById('speedSlider').value) / 6;
-}
-
-function updateDz() {
-  dz = parseInt(document.getElementById('dzSlider').value) / 10;
-}
+function updateSpeed() { speedMult = parseInt(document.getElementById('speedSlider').value) / 6; }
+function updateDz()    { dz = parseInt(document.getElementById('dzSlider').value) / 10; }
 
 function parseAndLoad() {
   const raw = document.getElementById('csvInput').value;
@@ -713,40 +748,37 @@ function parseAndLoad() {
 }
 
 function clearAll() {
-  allRows = [];
-  vsActive = [];
+  allRows = []; vsActive = [];
   document.getElementById('csvInput').value = '';
   document.getElementById('imgTabs').innerHTML = '';
   document.getElementById('legend').innerHTML = '';
-  document.getElementById('statPoints').textContent = '0';
-  document.getElementById('statClasses').textContent = '0';
-  document.getElementById('statImages').textContent = '0';
+  ['statPoints','statClasses','statImages'].forEach(id =>
+    document.getElementById(id).textContent = '0');
   document.getElementById('noData').style.display = '';
 }
 
-const DEMO_CSV = `file,width,height,x,y,class
-Demo1.JPG,1322,1126,350.171,362.143,another class
-Demo1.JPG,1322,1126,230.202,391.226,another class
-Demo1.JPG,1322,1126,281.098,456.664,another class
-Demo1.JPG,1322,1126,148.405,498.471,points
-Demo1.JPG,1322,1126,128.41,442.122,points
-Demo1.JPG,1322,1126,391.979,442.122,points
-Demo1.JPG,1322,1126,735.526,273.075,points
-Demo1.JPG,1322,1126,722.802,449.393,points
-Demo1.JPG,1322,1126,853.677,282.163,points
-Demo1.JPG,1322,1126,330.997,128.883,points
-Demo1.JPG,1322,1126,330.997,313.062,points
-Demo1.JPG,1322,1126,604.529,240.12,points
-school.JPG,1640,1266,798.041,176.744,cookies
-school.JPG,1640,1266,515.016,223.102,cookies
-school.JPG,1640,1266,539.415,310.937,cookies
-school.JPG,1640,1266,807.801,276.779,cookies
-school.JPG,1640,1266,1134.74,298.738,cookies
-school.JPG,1640,1266,1134.74,245.061,cookies
-school.JPG,1640,1266,973.778,299.969,cookies
-school.JPG,1640,1266,993.367,306.331,cookies
-school.JPG,1640,1266,1012.63,309.541,cookies
-school.JPG,1640,1266,1031.89,312.752,cookies`;
+// ─── Demo data (with r,g,b) ───────────────────────────────────────────────────
+const DEMO_CSV = `file,width,height,x,y,class,r,g,b
+mario.jpg,1600,900,721.999,110.638,hat,220,40,40
+mario.jpg,1600,900,806.993,63.8523,hat,210,35,35
+mario.jpg,1600,900,875.509,179.491,hat,230,45,40
+mario.jpg,1600,900,640.0,300.0,overalls,60,100,220
+mario.jpg,1600,900,700.0,350.0,overalls,55,95,215
+mario.jpg,1600,900,760.0,320.0,overalls,65,105,225
+mario.jpg,1600,900,820.0,370.0,overalls,58,98,218
+mario.jpg,1600,900,500.0,450.0,skin,240,195,150
+mario.jpg,1600,900,560.0,420.0,skin,245,200,155
+mario.jpg,1600,900,620.0,480.0,skin,238,192,148
+school.JPG,1640,1266,798.041,176.744,cookies,210,140,70
+school.JPG,1640,1266,515.016,223.102,cookies,205,135,65
+school.JPG,1640,1266,539.415,310.937,cookies,215,145,75
+school.JPG,1640,1266,807.801,276.779,cookies,208,138,68
+school.JPG,1640,1266,1134.74,298.738,cookies,212,142,72
+school.JPG,1640,1266,1134.74,245.061,cookies,200,130,60
+school.JPG,1640,1266,973.778,299.969,desk,160,130,100
+school.JPG,1640,1266,993.367,306.331,desk,155,125,95
+school.JPG,1640,1266,1012.63,309.541,desk,165,135,105
+school.JPG,1640,1266,1031.89,312.752,desk,158,128,98`;
 
 function loadDemo() {
   document.getElementById('csvInput').value = DEMO_CSV;
