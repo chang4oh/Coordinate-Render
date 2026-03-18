@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Coordinate Renderer</title>
+		<style>
+			@import url("https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap");
+
+			:root {
+				--bg: #0c0c0c;
+				--panel: #0f0f0f;
+				--border: #1c2e1c;
+				--green: #39ff14;
+				--green-dim: #1a5c08;
+				--sidebar-w: 256px;
+			}
+
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			html,
+			body {
+				height: 100%;
+				overflow: hidden;
+				background: var(--bg);
+				color: var(--green);
+				font-family: "Share Tech Mono", monospace;
+			}
+
+			body::after {
+				content: "";
+				position: fixed;
+				inset: 0;
+				background: repeating-linear-gradient(
+					0deg,
+					transparent,
+					transparent 2px,
+					rgba(0, 0, 0, 0.055) 2px,
+					rgba(0, 0, 0, 0.055) 4px
+				);
+				pointer-events: none;
+				z-index: 9999;
+			}
+
+			#app {
+				display: grid;
+				grid-template-rows: 36px 1fr;
+				grid-template-columns: var(--sidebar-w) 1fr;
+				grid-template-areas: "hdr hdr" "side canvas";
+				height: 100vh;
+				width: 100vw;
+			}
+
+			/* HEADER */
+			#hdr {
+				grid-area: hdr;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 16px;
+				background: var(--panel);
+				border-bottom: 1px solid var(--border);
+				z-index: 10;
+			}
+			.logo {
+				font-family: "Orbitron", monospace;
+				font-size: 11px;
+				font-weight: 900;
+				letter-spacing: 5px;
+				color: var(--green);
+				text-shadow:
+					0 0 10px var(--green),
+					0 0 22px rgba(57, 255, 20, 0.25);
+			}
+			.hdr-r {
+				display: flex;
+				align-items: center;
+				gap: 18px;
+				font-size: 9px;
+				color: var(--green-dim);
+				letter-spacing: 2px;
+			}
+			.hdr-r span {
+				color: var(--green);
+			}
+			.blink {
+				animation: blink 1.1s step-end infinite;
+			}
+			@keyframes blink {
+				50% {
+					opacity: 0;
+				}
+			}
+
+			/* SIDEBAR */
+			#side {
+				grid-area: side;
+				display: flex;
+				flex-direction: column;
+				background: var(--panel);
+				border-right: 1px solid var(--border);
+				overflow-y: auto;
+				overflow-x: hidden;
+				scrollbar-width: thin;
+				scrollbar-color: var(--border) transparent;
+			}
+
+			.sec {
+				padding: 9px 11px;
+				border-bottom: 1px solid var(--border);
+				flex-shrink: 0;
+			}
+			.sec-t {
+				font-size: 8px;
+				letter-spacing: 3px;
+				color: var(--green-dim);
+				margin-bottom: 6px;
+				text-transform: uppercase;
+			}
+
+			textarea {
+				width: 100%;
+				height: 100px;
+				background: #060606;
+				border: 1px solid var(--border);
+				color: var(--green);
+				font-family: "Share Tech Mono", monospace;
+				font-size: 9px;
+				padding: 6px;
+				resize: none;
+				outline: none;
+				line-height: 1.5;
+			}
+			textarea:focus {
+				border-color: var(--green-dim);
+			}
+			textarea::placeholder {
+				color: #152215;
+			}
+
+			.btn-row {
+				display: flex;
+				gap: 4px;
+				margin-top: 5px;
+			}
+
+			button {
+				background: transparent;
+				border: 1px solid var(--green-dim);
+				color: var(--green);
+				font-family: "Share Tech Mono", monospace;
+				font-size: 9px;
+				letter-spacing: 1px;
+				padding: 3px 8px;
+				cursor: pointer;
+				transition: all 0.12s;
+				text-transform: uppercase;
+			}
+			button:hover {
+				background: rgba(57, 255, 20, 0.07);
+				border-color: var(--green);
+				box-shadow: 0 0 5px rgba(57, 255, 20, 0.12);
+			}
+			button.primary {
+				border-color: var(--green);
+				background: rgba(57, 255, 20, 0.05);
+				flex: 1;
+			}
+
+			.img-tabs {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 3px;
+			}
+			.tab {
+				font-size: 9px;
+				padding: 3px 6px;
+				border: 1px solid var(--border);
+				color: var(--green-dim);
+				background: transparent;
+				cursor: pointer;
+				transition: all 0.12s;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				max-width: 100%;
+			}
+			.tab.active {
+				border-color: var(--green);
+				color: var(--green);
+				background: rgba(57, 255, 20, 0.06);
+			}
+
+			/* Control rows */
+			.cr {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 5px;
+				gap: 5px;
+				font-size: 9px;
+			}
+			.cl {
+				color: var(--green-dim);
+				letter-spacing: 1px;
+				flex-shrink: 0;
+				min-width: 52px;
+			}
+
+			input[type="range"] {
+				-webkit-appearance: none;
+				background: var(--border);
+				height: 2px;
+				flex: 1;
+				outline: none;
+				cursor: pointer;
+				min-width: 0;
+			}
+			input[type="range"]::-webkit-slider-thumb {
+				-webkit-appearance: none;
+				width: 8px;
+				height: 8px;
+				background: var(--green);
+				border-radius: 0;
+				box-shadow: 0 0 3px var(--green);
+			}
+
+			input[type="color"] {
+				-webkit-appearance: none;
+				width: 26px;
+				height: 16px;
+				border: 1px solid var(--border);
+				background: none;
+				cursor: pointer;
+				padding: 0;
+				flex-shrink: 0;
+			}
+			input[type="color"]::-webkit-color-swatch-wrapper {
+				padding: 0;
+			}
+			input[type="color"]::-webkit-color-swatch {
+				border: none;
+			}
+
+			.vb {
+				font-size: 9px;
+				color: var(--green);
+				min-width: 26px;
+				text-align: right;
+				flex-shrink: 0;
+			}
+
+			.tog {
+				font-size: 9px;
+				padding: 2px 6px;
+				letter-spacing: 2px;
+				flex-shrink: 0;
+			}
+			.tog.on {
+				border-color: var(--green);
+				color: var(--green);
+				background: rgba(57, 255, 20, 0.1);
+			}
+
+			input[type="number"] {
+				background: #060606;
+				border: 1px solid var(--border);
+				color: var(--green);
+				font-family: "Share Tech Mono", monospace;
+				font-size: 9px;
+				width: 44px;
+				padding: 2px 3px;
+				outline: none;
+				text-align: center;
+				flex-shrink: 0;
+			}
+			input[type="number"]:focus {
+				border-color: var(--green-dim);
+			}
+			input[type="number"]::-webkit-inner-spin-button {
+				opacity: 0.3;
+			}
+
+			/* Legend */
+			.leg-list {
+				display: flex;
+				flex-direction: column;
+				gap: 3px;
+			}
+			.leg-item {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				font-size: 9px;
+				cursor: pointer;
+				padding: 3px 5px;
+				border: 1px solid transparent;
+				transition: all 0.15s;
+				opacity: 0.38;
+			}
+			.leg-item.on {
+				opacity: 1;
+				border-color: var(--border);
+			}
+			.leg-item:hover {
+				opacity: 0.75;
+			}
+			.leg-dot {
+				width: 8px;
+				height: 8px;
+				flex-shrink: 0;
+			}
+			.leg-ct {
+				margin-left: auto;
+				font-size: 8px;
+				color: var(--green-dim);
+			}
+
+			/* Stats */
+			.sg {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 3px;
+			}
+			.st {
+				background: #060606;
+				border: 1px solid var(--border);
+				padding: 4px 6px;
+			}
+			.sl {
+				font-size: 8px;
+				color: var(--green-dim);
+				letter-spacing: 1px;
+			}
+			.sv {
+				font-size: 12px;
+				color: var(--green);
+				margin-top: 1px;
+			}
+
+			/* CANVAS AREA */
+			#cv-area {
+				grid-area: canvas;
+				position: relative;
+				overflow: hidden;
+				cursor: grab;
+			}
+			#cv-area.drag {
+				cursor: grabbing;
+			}
+			#game {
+				display: block;
+				position: absolute;
+				top: 0;
+				left: 0;
+			}
+
+			.hud {
+				position: absolute;
+				font-size: 8px;
+				letter-spacing: 2px;
+				color: rgba(57, 255, 20, 0.2);
+				pointer-events: none;
+				text-transform: uppercase;
+			}
+			#h-br {
+				bottom: 10px;
+				right: 12px;
+				text-align: right;
+			}
+			#h-bl {
+				bottom: 10px;
+				left: 12px;
+			}
+			#h-tl {
+				top: 9px;
+				left: 12px;
+			}
+
+			#no-data {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				pointer-events: none;
+				gap: 7px;
+			}
+			.nd-t {
+				font-family: "Orbitron", monospace;
+				font-size: 12px;
+				letter-spacing: 5px;
+				color: var(--green-dim);
+			}
+			.nd-s {
+				font-size: 9px;
+				color: #162216;
+				letter-spacing: 2px;
+			}
+
+			.empty {
+				color: #162216;
+				font-size: 9px;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app">
+			<div id="hdr">
+				<div class="logo">COORDINATE RENDERER</div>
+				<div class="hdr-r">
+					<span id="hPts">0 PTS</span>
+					<span id="hAng">0°</span>
+					SYS_READY <span class="blink">█</span>
+				</div>
+			</div>
+
+			<div id="side">
+				<a href="./index.html" style="text-decoration: none; color: green"
+					>video generater</a
+				>
+
+				<div class="sec">
+					<div class="sec-t">CSV Input</div>
+					<textarea
+						id="csvIn"
+						placeholder="file,width,height,x,y,class[,r,g,b]&#10;..."
+					></textarea>
+					<div class="btn-row">
+						<button class="primary" onclick="parseAndLoad()">▶ LOAD</button>
+						<button onclick="loadDemo()">DEMO</button>
+						<button onclick="clearAll()">CLR</button>
+					</div>
+				</div>
+
+				<div class="sec">
+					<div class="sec-t">Image</div>
+					<div class="img-tabs" id="imgTabs">
+						<span class="empty">none loaded</span>
+					</div>
+				</div>
+
+				<div class="sec">
+					<div class="sec-t">View</div>
+
+					<div class="cr">
+						<span class="cl">BG COLOR</span>
+						<input
+							type="color"
+							id="bgPicker"
+							value="#0c0c0c"
+							oninput="onBgChange()"
+						/>
+						<span class="vb" id="bgVal">#0c0c0c</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">AUTO ROT</span>
+						<button class="tog on" id="rotBtn" onclick="toggleRot()">ON</button>
+					</div>
+
+					<div class="cr">
+						<span class="cl">SPEED</span>
+						<input
+							type="range"
+							id="spdR"
+							min="1"
+							max="30"
+							value="6"
+							oninput="onSpd()"
+						/>
+						<span class="vb" id="spdV">6</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">ANGLE</span>
+						<input
+							type="range"
+							id="angR"
+							min="0"
+							max="360"
+							value="0"
+							oninput="setAngFromSlider()"
+						/>
+						<input
+							type="number"
+							id="angN"
+							min="0"
+							max="360"
+							value="0"
+							oninput="setAngFromNum()"
+						/>
+					</div>
+
+					<div class="cr">
+						<span class="cl">DEPTH Z</span>
+						<input
+							type="range"
+							id="dzR"
+							min="5"
+							max="80"
+							value="22"
+							oninput="onDz()"
+						/>
+						<span class="vb" id="dzV">2.2</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">PT SIZE</span>
+						<input
+							type="range"
+							id="szR"
+							min="1"
+							max="28"
+							value="6"
+							oninput="onSz()"
+						/>
+						<span class="vb" id="szV">6</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">GLOW</span>
+						<input
+							type="range"
+							id="glR"
+							min="0"
+							max="24"
+							value="7"
+							oninput="onGl()"
+						/>
+						<span class="vb" id="glV">7</span>
+					</div>
+				</div>
+
+				<div class="sec">
+					<div class="sec-t">
+						Classes &nbsp;<span
+							style="font-size: 7px; color: #1a3a1a; letter-spacing: 1px"
+							>CLICK TO TOGGLE</span
+						>
+					</div>
+					<div class="leg-list" id="legend">
+						<span class="empty">none loaded</span>
+					</div>
+				</div>
+
+				<div class="sec">
+					<div class="sec-t">Stats</div>
+					<div class="sg">
+						<div class="st">
+							<div class="sl">VISIBLE</div>
+							<div class="sv" id="stVis">0</div>
+						</div>
+						<div class="st">
+							<div class="sl">TOTAL</div>
+							<div class="sv" id="stTot">0</div>
+						</div>
+						<div class="st">
+							<div class="sl">CLASSES</div>
+							<div class="sv" id="stCls">0</div>
+						</div>
+						<div class="st">
+							<div class="sl">IMAGES</div>
+							<div class="sv" id="stImg">0</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div id="cv-area">
+				<canvas id="game"></canvas>
+				<div class="hud" id="h-br">3D PROJECTION VIEW</div>
+				<div class="hud" id="h-bl"></div>
+				<div class="hud" id="h-tl"></div>
+				<div id="no-data">
+					<div class="nd-t">NO DATA LOADED</div>
+					<div class="nd-s">PASTE CSV → LOAD &nbsp;|&nbsp; OR PRESS DEMO</div>
+					<div class="nd-s" style="margin-top: 4px; color: #1a3a1a">
+						DRAG CANVAS TO ROTATE
+					</div>
+				</div>
+			</div>
+		</div>
+		<script>
+			// ─── Palette fallback ─────────────────────────────────────────────────────────
+			const PAL = [
+				"#39ff14",
+				"#ffb000",
+				"#00fff0",
+				"#ff2d78",
+				"#3d9fff",
+				"#bf5fff",
+				"#ff6f00",
+				"#00ff99",
+				"#ff3f3f",
+				"#ffe500",
+				"#ff77ff",
+				"#77ffdd",
+				"#ffcc44",
+				"#44ffcc",
+				"#cc44ff",
+			];
+
+			// ─── State ────────────────────────────────────────────────────────────────────
+			let allRows = [];
+			let activeImage = null;
+			let activeClasses = new Set();
+			let classRepColor = {};
+			let vsActive = [];
+			let rotating = true;
+			let speedMult = 1;
+			let dz = 2.2;
+			let bgColor = "#0c0c0c";
+			let angle = 0;
+			let ptSize = 6;
+			let glowAmt = 7;
+			const FPS = 60;
+
+			// ─── Canvas setup & resize ───────────────────────────────────────────────────
+			const game = document.getElementById("game");
+			const ctx = game.getContext("2d");
+			const cvArea = document.getElementById("cv-area");
+
+			function resize() {
+				game.width = cvArea.clientWidth;
+				game.height = cvArea.clientHeight;
+			}
+			resize();
+			new ResizeObserver(resize).observe(cvArea);
+
+			// ─── Mouse/touch drag to rotate ──────────────────────────────────────────────
+			let dragging = false,
+				lastX = 0;
+
+			cvArea.addEventListener("mousedown", (e) => {
+				dragging = true;
+				lastX = e.clientX;
+				cvArea.classList.add("drag");
+			});
+			window.addEventListener("mousemove", (e) => {
+				if (!dragging) return;
+				angle += (e.clientX - lastX) * 0.007;
+				lastX = e.clientX;
+				syncAngleUI();
+			});
+			window.addEventListener("mouseup", () => {
+				dragging = false;
+				cvArea.classList.remove("drag");
+			});
+
+			cvArea.addEventListener(
+				"touchstart",
+				(e) => {
+					dragging = true;
+					lastX = e.touches[0].clientX;
+				},
+				{ passive: true },
+			);
+			window.addEventListener(
+				"touchmove",
+				(e) => {
+					if (!dragging) return;
+					angle += (e.touches[0].clientX - lastX) * 0.007;
+					lastX = e.touches[0].clientX;
+					syncAngleUI();
+				},
+				{ passive: true },
+			);
+			window.addEventListener("touchend", () => {
+				dragging = false;
+			});
+
+			// ─── Angle sync ───────────────────────────────────────────────────────────────
+			function syncAngleUI() {
+				const d = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
+				document.getElementById("angR").value = Math.round(d);
+				document.getElementById("angN").value = Math.round(d);
+				document.getElementById("hAng").textContent = Math.round(d) + "°";
+			}
+			function setAngFromSlider() {
+				const d = +document.getElementById("angR").value;
+				angle = (d * Math.PI) / 180;
+				document.getElementById("angN").value = Math.round(d);
+				document.getElementById("hAng").textContent = Math.round(d) + "°";
+			}
+			function setAngFromNum() {
+				let d = ((+document.getElementById("angN").value % 360) + 360) % 360;
+				angle = (d * Math.PI) / 180;
+				document.getElementById("angR").value = Math.round(d);
+				document.getElementById("hAng").textContent = Math.round(d) + "°";
+			}
+
+			// ─── CSV Parsing ──────────────────────────────────────────────────────────────
+			function parseCSV(raw) {
+				const lines = raw
+					.trim()
+					.split("\n")
+					.map((l) => l.trim())
+					.filter(Boolean);
+				if (!lines.length) return [];
+				const hdr = lines[0]
+					.toLowerCase()
+					.split(",")
+					.map((h) => h.trim());
+				const g = (k) => hdr.indexOf(k);
+				const [fi, wi, hi, xi, yi, ci, ri, gi, bi] = [
+					g("file"),
+					g("width"),
+					g("height"),
+					g("x"),
+					g("y"),
+					g("class"),
+					g("r"),
+					g("g"),
+					g("b"),
+				];
+				const hasRGB = ri >= 0 && gi >= 0 && bi >= 0;
+				if ([fi, wi, hi, xi, yi, ci].some((i) => i < 0)) {
+					alert("CSV must have: file, width, height, x, y, class");
+					return [];
+				}
+				const rows = [];
+				for (let i = 1; i < lines.length; i++) {
+					const c = lines[i].split(",");
+					if (c.length < 6) continue;
+					const clamp = (v) => Math.min(255, Math.max(0, parseInt(v) || 0));
+					rows.push({
+						file: c[fi].trim(),
+						width: parseFloat(c[wi]),
+						height: parseFloat(c[hi]),
+						x: parseFloat(c[xi]),
+						y: parseFloat(c[yi]),
+						cls: c[ci].trim(),
+						r: hasRGB ? clamp(c[ri]) : null,
+						g: hasRGB ? clamp(c[gi]) : null,
+						b: hasRGB ? clamp(c[bi]) : null,
+						hasRGB,
+					});
+				}
+				return rows;
+			}
+
+			function avgRGB(cls, img) {
+				const pts = allRows.filter(
+					(r) => r.hasRGB && r.cls === cls && (!img || r.file === img),
+				);
+				if (!pts.length) return null;
+				const s = pts.reduce(
+					(a, r) => ({ r: a.r + r.r, g: a.g + r.g, b: a.b + r.b }),
+					{ r: 0, g: 0, b: 0 },
+				);
+				return `rgb(${Math.round(s.r / pts.length)},${Math.round(s.g / pts.length)},${Math.round(s.b / pts.length)})`;
+			}
+
+			function toVertex(row, fallback) {
+				return {
+					x: (row.x / row.width) * 2 - 1,
+					y: -((row.y / row.height) * 2 - 1),
+					z: 0,
+					cls: row.cls,
+					color: row.hasRGB ? `rgb(${row.r},${row.g},${row.b})` : fallback,
+				};
+			}
+
+			// ─── UI ───────────────────────────────────────────────────────────────────────
+			function buildUI() {
+				const images = [...new Set(allRows.map((r) => r.file))];
+				const classes = [...new Set(allRows.map((r) => r.cls))];
+
+				classRepColor = {};
+				classes.forEach((c, i) => {
+					classRepColor[c] = avgRGB(c) || PAL[i % PAL.length];
+				});
+				activeClasses = new Set(classes);
+
+				// Image tabs
+				const tabEl = document.getElementById("imgTabs");
+				tabEl.innerHTML = "";
+				images.forEach((img, i) => {
+					const b = document.createElement("button");
+					b.className = "tab" + (i === 0 ? " active" : "");
+					b.textContent = b.title = img;
+					b.onclick = () => selectImage(img, b);
+					tabEl.appendChild(b);
+				});
+				activeImage = images[0] || null;
+
+				document.getElementById("stImg").textContent = images.length;
+				document.getElementById("stCls").textContent = classes.length;
+				document.getElementById("stTot").textContent = allRows.length;
+
+				buildLegend();
+				refreshPoints();
+				document.getElementById("no-data").style.display = "none";
+			}
+
+			function buildLegend() {
+				const el = document.getElementById("legend");
+				el.innerHTML = "";
+				const cls = [
+					...new Set(
+						allRows.filter((r) => r.file === activeImage).map((r) => r.cls),
+					),
+				];
+				if (!cls.length) {
+					el.innerHTML = '<span class="empty">none</span>';
+					return;
+				}
+				cls.forEach((c) => {
+					const count = allRows.filter(
+						(r) => r.file === activeImage && r.cls === c,
+					).length;
+					const col = avgRGB(c, activeImage) || classRepColor[c];
+					const on = activeClasses.has(c);
+					const d = document.createElement("div");
+					d.className = "leg-item" + (on ? " on" : "");
+					d.innerHTML = `
+      <div class="leg-dot" style="background:${col};box-shadow:0 0 5px ${col}88"></div>
+      <span style="color:${col}">${c}</span>
+      <span class="leg-ct">${count}pt</span>`;
+					d.onclick = () => {
+						if (activeClasses.has(c)) activeClasses.delete(c);
+						else activeClasses.add(c);
+						d.classList.toggle("on");
+						refreshPoints();
+					};
+					el.appendChild(d);
+				});
+			}
+
+			function selectImage(img, btn) {
+				activeImage = img;
+				document
+					.querySelectorAll(".tab")
+					.forEach((t) => t.classList.remove("active"));
+				btn.classList.add("active");
+				buildLegend();
+				refreshPoints();
+			}
+
+			function refreshPoints() {
+				const fb = {};
+				[...new Set(allRows.map((r) => r.cls))].forEach(
+					(c, i) => (fb[c] = PAL[i % PAL.length]),
+				);
+				vsActive = allRows
+					.filter((r) => r.file === activeImage && activeClasses.has(r.cls))
+					.map((r) => toVertex(r, fb[r.cls]));
+				document.getElementById("stVis").textContent = vsActive.length;
+				document.getElementById("hPts").textContent = vsActive.length + " PTS";
+			}
+
+			// ─── Rendering ────────────────────────────────────────────────────────────────
+			function clearC() {
+				ctx.fillStyle = bgColor;
+				ctx.fillRect(0, 0, game.width, game.height);
+				ctx.strokeStyle = "rgba(40,70,40,0.15)";
+				ctx.lineWidth = 0.5;
+				const step = Math.round(Math.min(game.width, game.height) / 14);
+				for (let x = 0; x < game.width; x += step) {
+					ctx.beginPath();
+					ctx.moveTo(x, 0);
+					ctx.lineTo(x, game.height);
+					ctx.stroke();
+				}
+				for (let y = 0; y < game.height; y += step) {
+					ctx.beginPath();
+					ctx.moveTo(0, y);
+					ctx.lineTo(game.width, y);
+					ctx.stroke();
+				}
+			}
+
+			// Projection: maps -1..1 to canvas with uniform scale preserving aspect
+			function toScreen(p) {
+				const scale = Math.min(game.width, game.height) * 0.42;
+				return {
+					x: game.width / 2 + p.x * scale,
+					y: game.height / 2 - p.y * scale,
+				};
+			}
+			function proj({ x, y, z }) {
+				return { x: x / z, y: y / z };
+			}
+			function transZ({ x, y, z }, d) {
+				return { x, y, z: z + d };
+			}
+			function rotXZ({ x, y, z }, a) {
+				const c = Math.cos(a),
+					s = Math.sin(a);
+				return { x: x * c - z * s, y, z: x * s + z * c };
+			}
+
+			function drawPt(sp, color, sz, glow) {
+				if (glow > 0) {
+					ctx.shadowColor = color;
+					ctx.shadowBlur = glow;
+				}
+				ctx.fillStyle = color;
+				ctx.fillRect(sp.x - sz / 2, sp.y - sz / 2, sz, sz);
+				if (glow > 0) ctx.shadowBlur = 0;
+			}
+
+			// ─── Frame ────────────────────────────────────────────────────────────────────
+			function frame() {
+				if (rotating && !dragging) {
+					angle += Math.PI * 0.12 * (1 / FPS) * speedMult;
+					syncAngleUI();
+				}
+
+				clearC();
+
+				// Crosshair
+				ctx.strokeStyle = "rgba(57,255,20,0.07)";
+				ctx.lineWidth = 1;
+				const cx = game.width / 2,
+					cy = game.height / 2;
+				ctx.beginPath();
+				ctx.moveTo(cx - 28, cy);
+				ctx.lineTo(cx + 28, cy);
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(cx, cy - 28);
+				ctx.lineTo(cx, cy + 28);
+				ctx.stroke();
+
+				// Outer border
+				ctx.strokeStyle = "rgba(57,255,20,0.04)";
+				ctx.strokeRect(1, 1, game.width - 2, game.height - 2);
+
+				if (vsActive.length > 0) {
+					let drawn = 0;
+					for (const v of vsActive) {
+						const rot = rotXZ(v, angle);
+						const tr = transZ(rot, dz);
+						if (tr.z <= 0.01) continue; // behind camera guard
+						const sp = toScreen(proj(tr));
+						// Cull points way outside viewport
+						if (
+							sp.x < -50 ||
+							sp.x > game.width + 50 ||
+							sp.y < -50 ||
+							sp.y > game.height + 50
+						)
+							continue;
+						drawPt(sp, v.color, ptSize, glowAmt);
+						drawn++;
+					}
+					document.getElementById("h-bl").textContent =
+						drawn < vsActive.length ?
+							`${drawn}/${vsActive.length} visible`
+						:	"";
+					document.getElementById("stVis").textContent = drawn;
+				}
+
+				setTimeout(frame, 1000 / FPS);
+			}
+
+			// ─── Control handlers ─────────────────────────────────────────────────────────
+			function toggleRot() {
+				rotating = !rotating;
+				const b = document.getElementById("rotBtn");
+				b.textContent = rotating ? "ON" : "OFF";
+				b.classList.toggle("on", rotating);
+			}
+			function onSpd() {
+				speedMult = +document.getElementById("spdR").value / 6;
+				document.getElementById("spdV").textContent =
+					document.getElementById("spdR").value;
+			}
+			function onDz() {
+				dz = +document.getElementById("dzR").value / 10;
+				document.getElementById("dzV").textContent = dz.toFixed(1);
+			}
+			function onSz() {
+				ptSize = +document.getElementById("szR").value;
+				document.getElementById("szV").textContent = ptSize;
+			}
+			function onGl() {
+				glowAmt = +document.getElementById("glR").value;
+				document.getElementById("glV").textContent = glowAmt;
+			}
+			function onBgChange() {
+				bgColor = document.getElementById("bgPicker").value;
+				document.getElementById("bgVal").textContent = bgColor;
+			}
+
+			function parseAndLoad() {
+				const raw = document.getElementById("csvIn").value.trim();
+				if (!raw) return;
+				allRows = parseCSV(raw);
+				if (allRows.length) buildUI();
+			}
+
+			function clearAll() {
+				allRows = [];
+				vsActive = [];
+				document.getElementById("csvIn").value = "";
+				document.getElementById("imgTabs").innerHTML =
+					'<span class="empty">none loaded</span>';
+				document.getElementById("legend").innerHTML =
+					'<span class="empty">none loaded</span>';
+				["stVis", "stTot", "stCls", "stImg"].forEach(
+					(id) => (document.getElementById(id).textContent = "0"),
+				);
+				document.getElementById("hPts").textContent = "0 PTS";
+				document.getElementById("no-data").style.display = "";
+			}
+
+			// ─── Demo data ────────────────────────────────────────────────────────────────
+			const DEMO = `file,width,height,x,y,class,r,g,b
+mario.jpg,1600,900,721.999,110.638,hat,220,40,40
+mario.jpg,1600,900,806.993,63.852,hat,215,38,35
+mario.jpg,1600,900,875.509,179.491,hat,228,44,40
+mario.jpg,1600,900,760.000,145.000,hat,222,42,38
+mario.jpg,1600,900,690.000,120.000,hat,218,39,37
+mario.jpg,1600,900,640.000,300.000,overalls,60,100,220
+mario.jpg,1600,900,700.000,350.000,overalls,55,95,215
+mario.jpg,1600,900,760.000,320.000,overalls,65,105,225
+mario.jpg,1600,900,820.000,370.000,overalls,58,98,218
+mario.jpg,1600,900,580.000,340.000,overalls,62,102,222
+mario.jpg,1600,900,730.000,410.000,overalls,57,96,216
+mario.jpg,1600,900,500.000,450.000,skin,240,195,150
+mario.jpg,1600,900,560.000,420.000,skin,245,200,155
+mario.jpg,1600,900,620.000,480.000,skin,238,192,148
+mario.jpg,1600,900,800.000,200.000,skin,242,197,152
+mario.jpg,1600,900,850.000,260.000,skin,244,199,153
+school.JPG,1640,1266,798.041,176.744,cookies,210,140,70
+school.JPG,1640,1266,515.016,223.102,cookies,205,135,65
+school.JPG,1640,1266,539.415,310.937,cookies,215,145,75
+school.JPG,1640,1266,807.801,276.779,cookies,208,138,68
+school.JPG,1640,1266,1134.74,298.738,cookies,212,142,72
+school.JPG,1640,1266,1134.74,245.061,cookies,200,130,60
+school.JPG,1640,1266,973.778,299.969,desk,160,130,100
+school.JPG,1640,1266,993.367,306.331,desk,155,125,95
+school.JPG,1640,1266,1012.630,309.541,desk,165,135,105
+school.JPG,1640,1266,1031.890,312.752,desk,158,128,98
+school.JPG,1640,1266,600.000,500.000,window,200,220,240
+school.JPG,1640,1266,650.000,480.000,window,195,215,238
+school.JPG,1640,1266,700.000,510.000,window,205,225,242`;
+
+			function loadDemo() {
+				document.getElementById("csvIn").value = DEMO;
+				parseAndLoad();
+			}
+
+			// ─── Boot ─────────────────────────────────────────────────────────────────────
+			onDz();
+			onSz();
+			onGl();
+			frame();
+		</script>
+	</body>
+</html>

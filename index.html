@@ -2,17 +2,22 @@
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<title>Coordinate Renderer</title>
+		<title>Coordinate Renderer // Video Export</title>
 		<style>
 			@import url("https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap");
 
 			:root {
-				--bg: #0c0c0c;
-				--panel: #0f0f0f;
-				--border: #1c2e1c;
+				--bg: #090909;
+				--panel: #0d0d0d;
+				--panel2: #111;
+				--border: #1b2e1b;
 				--green: #39ff14;
-				--green-dim: #1a5c08;
-				--sidebar-w: 256px;
+				--gdim: #1a5408;
+				--gfaint: rgba(57, 255, 20, 0.05);
+				--amber: #ffb000;
+				--cyan: #00e5ff;
+				--red: #ff2d2d;
+				--sw: 272px;
 			}
 
 			*,
@@ -22,7 +27,6 @@
 				margin: 0;
 				padding: 0;
 			}
-
 			html,
 			body {
 				height: 100%;
@@ -30,33 +34,35 @@
 				background: var(--bg);
 				color: var(--green);
 				font-family: "Share Tech Mono", monospace;
+				font-size: 11px;
 			}
 
 			body::after {
 				content: "";
 				position: fixed;
 				inset: 0;
+				pointer-events: none;
+				z-index: 9999;
 				background: repeating-linear-gradient(
 					0deg,
 					transparent,
 					transparent 2px,
-					rgba(0, 0, 0, 0.055) 2px,
-					rgba(0, 0, 0, 0.055) 4px
+					rgba(0, 0, 0, 0.05) 2px,
+					rgba(0, 0, 0, 0.05) 4px
 				);
-				pointer-events: none;
-				z-index: 9999;
 			}
 
+			/* ─ LAYOUT ─────────────────────────────────────────────── */
 			#app {
 				display: grid;
 				grid-template-rows: 36px 1fr;
-				grid-template-columns: var(--sidebar-w) 1fr;
-				grid-template-areas: "hdr hdr" "side canvas";
+				grid-template-columns: var(--sw) 1fr;
+				grid-template-areas: "hdr hdr" "side main";
 				height: 100vh;
 				width: 100vw;
 			}
 
-			/* HEADER */
+			/* ─ HEADER ──────────────────────────────────────────────── */
 			#hdr {
 				grid-area: hdr;
 				display: flex;
@@ -65,7 +71,7 @@
 				padding: 0 16px;
 				background: var(--panel);
 				border-bottom: 1px solid var(--border);
-				z-index: 10;
+				z-index: 20;
 			}
 			.logo {
 				font-family: "Orbitron", monospace;
@@ -75,21 +81,27 @@
 				color: var(--green);
 				text-shadow:
 					0 0 10px var(--green),
-					0 0 22px rgba(57, 255, 20, 0.25);
+					0 0 24px rgba(57, 255, 20, 0.2);
+			}
+			.logo em {
+				color: var(--amber);
+				font-style: normal;
 			}
 			.hdr-r {
 				display: flex;
 				align-items: center;
-				gap: 18px;
+				gap: 16px;
 				font-size: 9px;
-				color: var(--green-dim);
+				color: var(--gdim);
 				letter-spacing: 2px;
 			}
-			.hdr-r span {
+			.hdr-r b {
 				color: var(--green);
+				font-weight: normal;
 			}
 			.blink {
 				animation: blink 1.1s step-end infinite;
+				color: var(--green);
 			}
 			@keyframes blink {
 				50% {
@@ -97,7 +109,7 @@
 				}
 			}
 
-			/* SIDEBAR */
+			/* ─ SIDEBAR ─────────────────────────────────────────────── */
 			#side {
 				grid-area: side;
 				display: flex;
@@ -109,23 +121,62 @@
 				scrollbar-width: thin;
 				scrollbar-color: var(--border) transparent;
 			}
-
 			.sec {
-				padding: 9px 11px;
+				padding: 9px 12px;
 				border-bottom: 1px solid var(--border);
 				flex-shrink: 0;
 			}
 			.sec-t {
 				font-size: 8px;
 				letter-spacing: 3px;
-				color: var(--green-dim);
-				margin-bottom: 6px;
+				color: var(--gdim);
+				margin-bottom: 7px;
 				text-transform: uppercase;
+			}
+
+			/* Upload zones */
+			.drop-zone {
+				border: 1px dashed var(--border);
+				background: #060606;
+				padding: 10px 8px;
+				cursor: pointer;
+				transition: all 0.15s;
+				text-align: center;
+				position: relative;
+			}
+			.drop-zone:hover,
+			.drop-zone.over {
+				border-color: var(--green);
+				background: var(--gfaint);
+			}
+			.drop-zone input {
+				position: absolute;
+				inset: 0;
+				opacity: 0;
+				cursor: pointer;
+				width: 100%;
+			}
+			.drop-zone .dz-main {
+				font-size: 10px;
+				color: var(--gdim);
+				letter-spacing: 1px;
+			}
+			.drop-zone .dz-sub {
+				font-size: 8px;
+				color: #1a3a1a;
+				margin-top: 3px;
+				letter-spacing: 1px;
+			}
+			.drop-zone.ready .dz-main {
+				color: var(--green);
+			}
+			.drop-zone.ready .dz-sub {
+				color: var(--gdim);
 			}
 
 			textarea {
 				width: 100%;
-				height: 100px;
+				height: 80px;
 				background: #060606;
 				border: 1px solid var(--border);
 				color: var(--green);
@@ -137,63 +188,62 @@
 				line-height: 1.5;
 			}
 			textarea:focus {
-				border-color: var(--green-dim);
+				border-color: var(--gdim);
 			}
 			textarea::placeholder {
 				color: #152215;
 			}
-
-			.btn-row {
-				display: flex;
-				gap: 4px;
-				margin-top: 5px;
+			.or-row {
+				text-align: center;
+				color: #1a3a1a;
+				font-size: 8px;
+				letter-spacing: 2px;
+				margin: 4px 0;
 			}
 
+			/* Buttons */
 			button {
 				background: transparent;
-				border: 1px solid var(--green-dim);
+				border: 1px solid var(--gdim);
 				color: var(--green);
 				font-family: "Share Tech Mono", monospace;
 				font-size: 9px;
 				letter-spacing: 1px;
-				padding: 3px 8px;
+				padding: 4px 8px;
 				cursor: pointer;
 				transition: all 0.12s;
 				text-transform: uppercase;
 			}
-			button:hover {
+			button:hover:not(:disabled) {
 				background: rgba(57, 255, 20, 0.07);
 				border-color: var(--green);
-				box-shadow: 0 0 5px rgba(57, 255, 20, 0.12);
+			}
+			button:disabled {
+				opacity: 0.3;
+				cursor: not-allowed;
 			}
 			button.primary {
 				border-color: var(--green);
-				background: rgba(57, 255, 20, 0.05);
-				flex: 1;
+				background: var(--gfaint);
 			}
-
-			.img-tabs {
+			button.danger {
+				border-color: var(--red);
+				color: var(--red);
+			}
+			button.danger:hover:not(:disabled) {
+				background: rgba(255, 45, 45, 0.07);
+			}
+			button.amber {
+				border-color: var(--amber);
+				color: var(--amber);
+			}
+			button.amber:hover:not(:disabled) {
+				background: rgba(255, 176, 0, 0.07);
+			}
+			.btn-row {
 				display: flex;
-				flex-wrap: wrap;
-				gap: 3px;
-			}
-			.tab {
-				font-size: 9px;
-				padding: 3px 6px;
-				border: 1px solid var(--border);
-				color: var(--green-dim);
-				background: transparent;
-				cursor: pointer;
-				transition: all 0.12s;
-				overflow: hidden;
-				text-overflow: ellipsis;
-				white-space: nowrap;
-				max-width: 100%;
-			}
-			.tab.active {
-				border-color: var(--green);
-				color: var(--green);
-				background: rgba(57, 255, 20, 0.06);
+				gap: 4px;
+				margin-top: 5px;
 			}
 
 			/* Control rows */
@@ -201,15 +251,15 @@
 				display: flex;
 				align-items: center;
 				justify-content: space-between;
-				margin-bottom: 5px;
-				gap: 5px;
-				font-size: 9px;
+				margin-bottom: 6px;
+				gap: 6px;
 			}
 			.cl {
-				color: var(--green-dim);
+				font-size: 8px;
 				letter-spacing: 1px;
+				color: var(--gdim);
 				flex-shrink: 0;
-				min-width: 52px;
+				min-width: 60px;
 			}
 
 			input[type="range"] {
@@ -229,99 +279,93 @@
 				border-radius: 0;
 				box-shadow: 0 0 3px var(--green);
 			}
-
-			input[type="color"] {
-				-webkit-appearance: none;
-				width: 26px;
-				height: 16px;
-				border: 1px solid var(--border);
-				background: none;
-				cursor: pointer;
-				padding: 0;
-				flex-shrink: 0;
-			}
-			input[type="color"]::-webkit-color-swatch-wrapper {
-				padding: 0;
-			}
-			input[type="color"]::-webkit-color-swatch {
-				border: none;
-			}
-
-			.vb {
-				font-size: 9px;
-				color: var(--green);
-				min-width: 26px;
-				text-align: right;
-				flex-shrink: 0;
-			}
-
-			.tog {
-				font-size: 9px;
-				padding: 2px 6px;
-				letter-spacing: 2px;
-				flex-shrink: 0;
-			}
-			.tog.on {
-				border-color: var(--green);
-				color: var(--green);
-				background: rgba(57, 255, 20, 0.1);
-			}
-
 			input[type="number"] {
 				background: #060606;
 				border: 1px solid var(--border);
 				color: var(--green);
 				font-family: "Share Tech Mono", monospace;
 				font-size: 9px;
-				width: 44px;
-				padding: 2px 3px;
+				width: 42px;
+				padding: 2px 4px;
 				outline: none;
 				text-align: center;
 				flex-shrink: 0;
 			}
 			input[type="number"]:focus {
-				border-color: var(--green-dim);
+				border-color: var(--gdim);
 			}
 			input[type="number"]::-webkit-inner-spin-button {
 				opacity: 0.3;
 			}
+			.vb {
+				font-size: 9px;
+				color: var(--green);
+				min-width: 24px;
+				text-align: right;
+				flex-shrink: 0;
+			}
 
-			/* Legend */
-			.leg-list {
+			/* Mode selector */
+			.mode-group {
 				display: flex;
 				flex-direction: column;
 				gap: 3px;
 			}
-			.leg-item {
+			.mode-opt {
 				display: flex;
 				align-items: center;
-				gap: 6px;
-				font-size: 9px;
+				gap: 7px;
+				padding: 5px 7px;
+				border: 1px solid var(--border);
 				cursor: pointer;
-				padding: 3px 5px;
-				border: 1px solid transparent;
-				transition: all 0.15s;
-				opacity: 0.38;
+				transition: all 0.12s;
+				font-size: 9px;
+				color: var(--gdim);
+				letter-spacing: 1px;
 			}
-			.leg-item.on {
-				opacity: 1;
-				border-color: var(--border);
+			.mode-opt:hover {
+				border-color: var(--gdim);
+				color: var(--green);
 			}
-			.leg-item:hover {
-				opacity: 0.75;
+			.mode-opt.sel {
+				border-color: var(--green);
+				color: var(--green);
+				background: var(--gfaint);
 			}
-			.leg-dot {
-				width: 8px;
-				height: 8px;
+			.mode-dot {
+				width: 6px;
+				height: 6px;
+				border-radius: 50%;
+				background: var(--border);
 				flex-shrink: 0;
 			}
-			.leg-ct {
-				margin-left: auto;
-				font-size: 8px;
-				color: var(--green-dim);
+			.mode-opt.sel .mode-dot {
+				background: var(--green);
+				box-shadow: 0 0 4px var(--green);
 			}
 
-			/* Stats */
+			/* Shape selector */
+			.shape-group {
+				display: flex;
+				gap: 4px;
+			}
+			.shape-btn {
+				flex: 1;
+				padding: 3px 0;
+				font-size: 9px;
+				text-align: center;
+				border: 1px solid var(--border);
+				cursor: pointer;
+				transition: all 0.12s;
+				color: var(--gdim);
+			}
+			.shape-btn.sel {
+				border-color: var(--green);
+				color: var(--green);
+				background: var(--gfaint);
+			}
+
+			/* Stats grid */
 			.sg {
 				display: grid;
 				grid-template-columns: 1fr 1fr;
@@ -334,7 +378,7 @@
 			}
 			.sl {
 				font-size: 8px;
-				color: var(--green-dim);
+				color: var(--gdim);
 				letter-spacing: 1px;
 			}
 			.sv {
@@ -342,44 +386,41 @@
 				color: var(--green);
 				margin-top: 1px;
 			}
+			.sv.warn {
+				color: var(--amber);
+			}
+			.sv.ok {
+				color: var(--green);
+			}
 
-			/* CANVAS AREA */
-			#cv-area {
-				grid-area: canvas;
+			/* ─ MAIN RIGHT AREA ─────────────────────────────────────── */
+			#main {
+				grid-area: main;
+				display: flex;
+				flex-direction: column;
+				overflow: hidden;
+				background: var(--bg);
+			}
+
+			/* PREVIEW */
+			#preview-wrap {
+				flex: 1;
 				position: relative;
 				overflow: hidden;
-				cursor: grab;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				background: var(--bg);
+				min-height: 0;
 			}
-			#cv-area.drag {
-				cursor: grabbing;
-			}
-			#game {
+			#previewCanvas {
 				display: block;
-				position: absolute;
-				top: 0;
-				left: 0;
+				max-width: 100%;
+				max-height: 100%;
+				object-fit: contain;
 			}
-
-			.hud {
-				position: absolute;
-				font-size: 8px;
-				letter-spacing: 2px;
-				color: rgba(57, 255, 20, 0.2);
-				pointer-events: none;
-				text-transform: uppercase;
-			}
-			#h-br {
-				bottom: 10px;
-				right: 12px;
-				text-align: right;
-			}
-			#h-bl {
-				bottom: 10px;
-				left: 12px;
-			}
-			#h-tl {
-				top: 9px;
-				left: 12px;
+			#previewCanvas.hidden {
+				display: none;
 			}
 
 			#no-data {
@@ -390,13 +431,13 @@
 				align-items: center;
 				justify-content: center;
 				pointer-events: none;
-				gap: 7px;
+				gap: 8px;
 			}
 			.nd-t {
 				font-family: "Orbitron", monospace;
-				font-size: 12px;
+				font-size: 13px;
 				letter-spacing: 5px;
-				color: var(--green-dim);
+				color: var(--gdim);
 			}
 			.nd-s {
 				font-size: 9px;
@@ -404,107 +445,254 @@
 				letter-spacing: 2px;
 			}
 
-			.empty {
-				color: #162216;
+			/* Frame HUD */
+			#frame-hud {
+				position: absolute;
+				top: 10px;
+				right: 12px;
 				font-size: 9px;
+				letter-spacing: 2px;
+				color: rgba(57, 255, 20, 0.3);
+				pointer-events: none;
+			}
+			#render-overlay {
+				position: absolute;
+				inset: 0;
+				background: rgba(9, 9, 9, 0.82);
+				display: none;
+				align-items: center;
+				justify-content: center;
+				flex-direction: column;
+				gap: 12px;
+			}
+			#render-overlay.active {
+				display: flex;
+			}
+			.ro-label {
+				font-family: "Orbitron", monospace;
+				font-size: 10px;
+				letter-spacing: 4px;
+				color: var(--green);
+			}
+			.ro-sub {
+				font-size: 9px;
+				color: var(--gdim);
+				letter-spacing: 2px;
+			}
+
+			/* BOTTOM CONTROLS */
+			#bottom {
+				flex-shrink: 0;
+				background: var(--panel);
+				border-top: 1px solid var(--border);
+				padding: 0;
+			}
+			/* Scrubber bar */
+			#scrubber-row {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				padding: 7px 14px;
+				border-bottom: 1px solid var(--border);
+			}
+			#scrubber {
+				flex: 1;
+			}
+			#frameLabel {
+				font-size: 9px;
+				color: var(--green);
+				min-width: 80px;
+				text-align: right;
+				flex-shrink: 0;
+				letter-spacing: 1px;
+			}
+
+			/* Action bar */
+			#action-row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 7px 14px;
+				gap: 8px;
+			}
+			.action-left {
+				display: flex;
+				gap: 5px;
+				align-items: center;
+			}
+			.action-right {
+				display: flex;
+				gap: 5px;
+				align-items: center;
+			}
+
+			/* Progress */
+			#progress-wrap {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				gap: 3px;
+				padding: 0 8px;
+			}
+			#progress-bar-bg {
+				height: 4px;
+				background: var(--border);
+				position: relative;
+				overflow: hidden;
+			}
+			#progress-bar-fill {
+				height: 100%;
+				background: var(--green);
+				width: 0%;
+				box-shadow: 0 0 6px var(--green);
+				transition: width 0.1s linear;
+			}
+			#progress-label {
+				font-size: 8px;
+				color: var(--gdim);
+				letter-spacing: 1px;
+			}
+
+			/* Info bar */
+			#info-bar {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				padding: 4px 14px;
+				border-top: 1px solid var(--border);
+				font-size: 8px;
+				color: var(--gdim);
+				letter-spacing: 1px;
+			}
+			#info-bar b {
+				color: var(--green);
+				font-weight: normal;
+			}
+			#info-bar .warn {
+				color: var(--amber);
+			}
+
+			/* Hidden render canvas */
+			#renderCanvas {
+				display: none;
+			}
+
+			/* Notification toast */
+			#toast {
+				position: fixed;
+				bottom: 60px;
+				left: 50%;
+				transform: translateX(-50%);
+				background: var(--panel);
+				border: 1px solid var(--border);
+				padding: 6px 14px;
+				font-size: 9px;
+				letter-spacing: 2px;
+				opacity: 0;
+				transition: opacity 0.3s;
+				pointer-events: none;
+				z-index: 1000;
+				white-space: nowrap;
+			}
+			#toast.show {
+				opacity: 1;
 			}
 		</style>
 	</head>
 	<body>
 		<div id="app">
+			<!-- HEADER -->
 			<div id="hdr">
-				<div class="logo">COORDINATE RENDERER</div>
+				<div class="logo">COORDINATE RENDERER <em>//</em> VIDEO EXPORT</div>
 				<div class="hdr-r">
-					<span id="hPts">0 PTS</span>
-					<span id="hAng">0°</span>
+					<b id="hFrames">0 FRAMES</b>
+					<b id="hRes">–</b>
+					<b id="hDur">0.0s</b>
 					SYS_READY <span class="blink">█</span>
 				</div>
 			</div>
 
+			<!-- SIDEBAR -->
 			<div id="side">
+				<!-- Frame Folder -->
 				<div class="sec">
-					<div class="sec-t">CSV Input</div>
+					<div class="sec-t">1 · Frame Folder</div>
+					<div class="drop-zone" id="folderZone">
+						<input
+							type="file"
+							id="folderInput"
+							webkitdirectory
+							multiple
+							accept="image/*"
+						/>
+						<div class="dz-main" id="folderLabel">▶ SELECT FOLDER</div>
+						<div class="dz-sub">JPG · PNG · WEBP · BMP</div>
+					</div>
+				</div>
+
+				<!-- CSV -->
+				<div class="sec">
+					<div class="sec-t">2 · Coordinates CSV</div>
+					<div class="drop-zone" id="csvZone" style="margin-bottom: 4px">
+						<input type="file" id="csvFileInput" accept=".csv,.txt" />
+						<div class="dz-main" id="csvFileLabel">▶ SELECT CSV FILE</div>
+						<div class="dz-sub">file,width,height,x,y,class[,r,g,b]</div>
+					</div>
+					<div class="or-row">── OR PASTE ──</div>
 					<textarea
-						id="csvIn"
-						placeholder="file,width,height,x,y,class[,r,g,b]&#10;..."
+						id="csvPaste"
+						placeholder="file,width,height,x,y,class,r,g,b&#10;frame_001.jpg,1920,1080,640,360,head,255,200,150&#10;..."
 					></textarea>
 					<div class="btn-row">
-						<button class="primary" onclick="parseAndLoad()">▶ LOAD</button>
-						<button onclick="loadDemo()">DEMO</button>
-						<button onclick="clearAll()">CLR</button>
+						<button class="primary" style="flex: 1" onclick="applyCSV()">
+							▶ APPLY CSV
+						</button>
+						<button onclick="clearCSV()">CLR</button>
 					</div>
 				</div>
 
+				<!-- Mode -->
 				<div class="sec">
-					<div class="sec-t">Image</div>
-					<div class="img-tabs" id="imgTabs">
-						<span class="empty">none loaded</span>
+					<div class="sec-t">3 · Output Mode</div>
+					<div class="mode-group">
+						<div class="mode-opt sel" data-mode="both" onclick="setMode(this)">
+							<div class="mode-dot"></div>
+							IMAGE + COORDINATES
+						</div>
+						<div class="mode-opt" data-mode="image" onclick="setMode(this)">
+							<div class="mode-dot"></div>
+							IMAGE ONLY
+						</div>
+						<div class="mode-opt" data-mode="coords" onclick="setMode(this)">
+							<div class="mode-dot"></div>
+							COORDINATES ONLY
+						</div>
 					</div>
 				</div>
 
+				<!-- Settings -->
 				<div class="sec">
-					<div class="sec-t">View</div>
+					<div class="sec-t">4 · Settings</div>
 
 					<div class="cr">
-						<span class="cl">BG COLOR</span>
-						<input
-							type="color"
-							id="bgPicker"
-							value="#0c0c0c"
-							oninput="onBgChange()"
-						/>
-						<span class="vb" id="bgVal">#0c0c0c</span>
-					</div>
-
-					<div class="cr">
-						<span class="cl">AUTO ROT</span>
-						<button class="tog on" id="rotBtn" onclick="toggleRot()">ON</button>
-					</div>
-
-					<div class="cr">
-						<span class="cl">SPEED</span>
+						<span class="cl">FPS</span>
 						<input
 							type="range"
-							id="spdR"
+							id="fpsR"
 							min="1"
-							max="30"
-							value="6"
-							oninput="onSpd()"
-						/>
-						<span class="vb" id="spdV">6</span>
-					</div>
-
-					<div class="cr">
-						<span class="cl">ANGLE</span>
-						<input
-							type="range"
-							id="angR"
-							min="0"
-							max="360"
-							value="0"
-							oninput="setAngFromSlider()"
+							max="60"
+							value="24"
+							oninput="onFps()"
 						/>
 						<input
 							type="number"
-							id="angN"
-							min="0"
-							max="360"
-							value="0"
-							oninput="setAngFromNum()"
+							id="fpsN"
+							min="1"
+							max="60"
+							value="24"
+							oninput="onFpsN()"
+							style="width: 38px"
 						/>
-					</div>
-
-					<div class="cr">
-						<span class="cl">DEPTH Z</span>
-						<input
-							type="range"
-							id="dzR"
-							min="5"
-							max="80"
-							value="22"
-							oninput="onDz()"
-						/>
-						<span class="vb" id="dzV">2.2</span>
 					</div>
 
 					<div class="cr">
@@ -513,544 +701,791 @@
 							type="range"
 							id="szR"
 							min="1"
-							max="28"
-							value="6"
+							max="40"
+							value="8"
 							oninput="onSz()"
 						/>
-						<span class="vb" id="szV">6</span>
+						<span class="vb" id="szV">8</span>
 					</div>
 
 					<div class="cr">
-						<span class="cl">GLOW</span>
+						<span class="cl">OPACITY</span>
 						<input
 							type="range"
-							id="glR"
-							min="0"
-							max="24"
-							value="7"
-							oninput="onGl()"
+							id="opR"
+							min="10"
+							max="100"
+							value="90"
+							oninput="onOp()"
 						/>
-						<span class="vb" id="glV">7</span>
+						<span class="vb" id="opV">90%</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">BORDER</span>
+						<input
+							type="range"
+							id="bdR"
+							min="0"
+							max="6"
+							value="1"
+							step="0.5"
+							oninput="onBd()"
+						/>
+						<span class="vb" id="bdV">1px</span>
+					</div>
+
+					<div class="cr">
+						<span class="cl">SHAPE</span>
+						<div class="shape-group" style="flex: 1">
+							<div
+								class="shape-btn sel"
+								data-shape="circle"
+								onclick="setShape(this)"
+							>
+								● CIRCLE
+							</div>
+							<div
+								class="shape-btn"
+								data-shape="square"
+								onclick="setShape(this)"
+							>
+								■ SQUARE
+							</div>
+						</div>
+					</div>
+
+					<div class="cr">
+						<span class="cl">COORDS BG</span>
+						<input
+							type="color"
+							id="coordsBg"
+							value="#0a0a0a"
+							style="
+								-webkit-appearance: none;
+								width: 26px;
+								height: 16px;
+								border: 1px solid var(--border);
+								background: none;
+								cursor: pointer;
+								padding: 0;
+								flex-shrink: 0;
+							"
+							oninput="onCb()"
+						/>
+						<span class="vb" id="cbV">#0a0a0a</span>
 					</div>
 				</div>
 
-				<div class="sec">
-					<div class="sec-t">
-						Classes &nbsp;<span
-							style="font-size: 7px; color: #1a3a1a; letter-spacing: 1px"
-							>CLICK TO TOGGLE</span
-						>
-					</div>
-					<div class="leg-list" id="legend">
-						<span class="empty">none loaded</span>
-					</div>
-				</div>
-
+				<!-- Stats -->
 				<div class="sec">
 					<div class="sec-t">Stats</div>
 					<div class="sg">
 						<div class="st">
-							<div class="sl">VISIBLE</div>
-							<div class="sv" id="stVis">0</div>
+							<div class="sl">FRAMES</div>
+							<div class="sv" id="stFrames">0</div>
 						</div>
 						<div class="st">
-							<div class="sl">TOTAL</div>
-							<div class="sv" id="stTot">0</div>
+							<div class="sl">MATCHED</div>
+							<div class="sv" id="stMatched">0</div>
 						</div>
 						<div class="st">
 							<div class="sl">CLASSES</div>
-							<div class="sv" id="stCls">0</div>
+							<div class="sv" id="stClasses">0</div>
 						</div>
 						<div class="st">
-							<div class="sl">IMAGES</div>
-							<div class="sv" id="stImg">0</div>
+							<div class="sl">DURATION</div>
+							<div class="sv" id="stDur">0.0s</div>
 						</div>
 					</div>
 				</div>
 			</div>
 
-			<div id="cv-area">
-				<canvas id="game"></canvas>
-				<div class="hud" id="h-br">3D PROJECTION VIEW</div>
-				<div class="hud" id="h-bl"></div>
-				<div class="hud" id="h-tl"></div>
-				<div id="no-data">
-					<div class="nd-t">NO DATA LOADED</div>
-					<div class="nd-s">PASTE CSV → LOAD &nbsp;|&nbsp; OR PRESS DEMO</div>
-					<div class="nd-s" style="margin-top: 4px; color: #1a3a1a">
-						DRAG CANVAS TO ROTATE
+			<!-- MAIN: PREVIEW + CONTROLS -->
+			<div id="main">
+				<div id="preview-wrap">
+					<canvas id="previewCanvas"></canvas>
+					<div id="no-data">
+						<div class="nd-t">NO DATA LOADED</div>
+						<div class="nd-s">SELECT A FRAME FOLDER TO BEGIN</div>
+						<div class="nd-s" style="margin-top: 6px; color: #1a3a1a">
+							CSV IS OPTIONAL — REQUIRED FOR COORDINATE MODES
+						</div>
+					</div>
+					<div id="frame-hud" style="display: none">
+						<span id="hudFrameNum">FRAME 0</span> &nbsp;|&nbsp;
+						<span id="hudFilename">–</span>
+					</div>
+					<div id="render-overlay">
+						<div class="ro-label" id="roLabel">RENDERING</div>
+						<div class="ro-sub" id="roSub">INITIALIZING...</div>
+					</div>
+				</div>
+
+				<div id="bottom">
+					<!-- Scrubber -->
+					<div id="scrubber-row">
+						<input
+							type="range"
+							id="scrubber"
+							min="0"
+							max="0"
+							value="0"
+							oninput="onScrub()"
+							disabled
+						/>
+						<span id="frameLabel">0 / 0</span>
+					</div>
+					<!-- Actions -->
+					<div id="action-row">
+						<div class="action-left">
+							<button
+								class="primary"
+								id="renderBtn"
+								onclick="startRender()"
+								disabled
+							>
+								⬛ RENDER VIDEO
+							</button>
+							<button
+								class="danger"
+								id="cancelBtn"
+								onclick="cancelRender()"
+								disabled
+								style="display: none"
+							>
+								✕ CANCEL
+							</button>
+							<button
+								class="amber"
+								id="dlBtn"
+								onclick="downloadVideo()"
+								disabled
+								style="display: none"
+							>
+								↓ DOWNLOAD .WEBM
+							</button>
+						</div>
+						<div id="progress-wrap">
+							<div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+							<div id="progress-label">READY</div>
+						</div>
+					</div>
+					<div id="info-bar">
+						<span>RESOLUTION: <b id="infoRes">–</b></span>
+						<span>FPS: <b id="infoFps">24</b></span>
+						<span>MODE: <b id="infoMode">IMAGE + COORDINATES</b></span>
+						<span>FORMAT: <b>WEBM (VP8/VP9)</b></span>
+						<span id="infoWarn" class="warn" style="display: none"
+							>⚠ CSV NOT LOADED — COORD MODES WILL BE EMPTY</span
+						>
 					</div>
 				</div>
 			</div>
 		</div>
+
+		<!-- Hidden full-res render canvas -->
+		<canvas id="renderCanvas"></canvas>
+		<div id="toast"></div>
+
 		<script>
-			// ─── Palette fallback ─────────────────────────────────────────────────────────
+			// ───── PALETTE ──────────────────────────────────────────────────────────────
 			const PAL = [
 				"#39ff14",
 				"#ffb000",
-				"#00fff0",
+				"#00e5ff",
 				"#ff2d78",
 				"#3d9fff",
 				"#bf5fff",
 				"#ff6f00",
 				"#00ff99",
-				"#ff3f3f",
+				"#ff5555",
 				"#ffe500",
-				"#ff77ff",
-				"#77ffdd",
-				"#ffcc44",
-				"#44ffcc",
-				"#cc44ff",
 			];
 
-			// ─── State ────────────────────────────────────────────────────────────────────
-			let allRows = [];
-			let activeImage = null;
-			let activeClasses = new Set();
-			let classRepColor = {};
-			let vsActive = [];
-			let rotating = true;
-			let speedMult = 1;
-			let dz = 2.2;
-			let bgColor = "#0c0c0c";
-			let angle = 0;
-			let ptSize = 6;
-			let glowAmt = 7;
-			const FPS = 60;
+			// ───── STATE ────────────────────────────────────────────────────────────────
+			let imageFiles = []; // sorted File[] from folder
+			let csvMap = new Map(); // filename → [{x,y,cls,r,g,b,hasRGB}]
+			let classColors = {}; // cls → hex fallback color
+			let csvLoaded = false;
 
-			// ─── Canvas setup & resize ───────────────────────────────────────────────────
-			const game = document.getElementById("game");
-			const ctx = game.getContext("2d");
-			const cvArea = document.getElementById("cv-area");
+			let mode = "both"; // 'both' | 'image' | 'coords'
+			let renderFps = 24;
+			let ptSize = 8;
+			let ptOpacity = 0.9;
+			let ptBorder = 1;
+			let ptShape = "circle"; // 'circle' | 'square'
+			let coordsBg = "#0a0a0a";
 
-			function resize() {
-				game.width = cvArea.clientWidth;
-				game.height = cvArea.clientHeight;
-			}
-			resize();
-			new ResizeObserver(resize).observe(cvArea);
+			let videoW = 0;
+			let videoH = 0;
+			let currentFrame = 0;
 
-			// ─── Mouse/touch drag to rotate ──────────────────────────────────────────────
-			let dragging = false,
-				lastX = 0;
+			let recording = false;
+			let cancelFlag = false;
+			let videoBlob = null;
+			let mediaRecorder = null;
+			let recordedChunks = [];
 
-			cvArea.addEventListener("mousedown", (e) => {
-				dragging = true;
-				lastX = e.clientX;
-				cvArea.classList.add("drag");
+			const previewCanvas = document.getElementById("previewCanvas");
+			const pctx = previewCanvas.getContext("2d");
+			const renderCanvas = document.getElementById("renderCanvas");
+			const rctx = renderCanvas.getContext("2d");
+
+			// ───── FOLDER INPUT ─────────────────────────────────────────────────────────
+			document
+				.getElementById("folderInput")
+				.addEventListener("change", async (e) => {
+					const files = [...e.target.files].filter((f) =>
+						/\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name),
+					);
+					if (!files.length) {
+						toast("No image files found in folder");
+						return;
+					}
+
+					// Natural sort by filename
+					files.sort((a, b) =>
+						a.name.localeCompare(b.name, undefined, {
+							numeric: true,
+							sensitivity: "base",
+						}),
+					);
+					imageFiles = files;
+
+					// Detect resolution from first image
+					const firstImg = await loadImgFile(files[0]);
+					videoW = firstImg.naturalWidth;
+					videoH = firstImg.naturalHeight;
+
+					renderCanvas.width = videoW;
+					renderCanvas.height = videoH;
+
+					// UI updates
+					const fz = document.getElementById("folderZone");
+					fz.classList.add("ready");
+					document.getElementById("folderLabel").textContent =
+						`✓ ${files.length} FRAMES LOADED`;
+
+					document.getElementById("scrubber").max = files.length - 1;
+					document.getElementById("scrubber").value = 0;
+					document.getElementById("scrubber").disabled = false;
+					currentFrame = 0;
+
+					updateHeaderStats();
+					updateStats();
+					checkRenderReady();
+					document.getElementById("no-data").style.display = "none";
+					document.getElementById("frame-hud").style.display = "block";
+					await previewFrame(0);
+				});
+
+			// Drag-over highlight
+			["folderZone", "csvZone"].forEach((id) => {
+				const el = document.getElementById(id);
+				el.addEventListener("dragover", (e) => {
+					e.preventDefault();
+					el.classList.add("over");
+				});
+				el.addEventListener("dragleave", () => el.classList.remove("over"));
+				el.addEventListener("drop", (e) => {
+					e.preventDefault();
+					el.classList.remove("over");
+				});
 			});
-			window.addEventListener("mousemove", (e) => {
-				if (!dragging) return;
-				angle += (e.clientX - lastX) * 0.007;
-				lastX = e.clientX;
-				syncAngleUI();
-			});
-			window.addEventListener("mouseup", () => {
-				dragging = false;
-				cvArea.classList.remove("drag");
-			});
 
-			cvArea.addEventListener(
-				"touchstart",
-				(e) => {
-					dragging = true;
-					lastX = e.touches[0].clientX;
-				},
-				{ passive: true },
-			);
-			window.addEventListener(
-				"touchmove",
-				(e) => {
-					if (!dragging) return;
-					angle += (e.touches[0].clientX - lastX) * 0.007;
-					lastX = e.touches[0].clientX;
-					syncAngleUI();
-				},
-				{ passive: true },
-			);
-			window.addEventListener("touchend", () => {
-				dragging = false;
-			});
+			// ───── CSV INPUT ─────────────────────────────────────────────────────────────
+			document
+				.getElementById("csvFileInput")
+				.addEventListener("change", (e) => {
+					const file = e.target.files[0];
+					if (!file) return;
+					const reader = new FileReader();
+					reader.onload = (ev) => {
+						document.getElementById("csvPaste").value = ev.target.result;
+						document.getElementById("csvZone").classList.add("ready");
+						document.getElementById("csvFileLabel").textContent =
+							"✓ " + file.name.toUpperCase();
+						applyCSV();
+					};
+					reader.readAsText(file);
+				});
 
-			// ─── Angle sync ───────────────────────────────────────────────────────────────
-			function syncAngleUI() {
-				const d = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
-				document.getElementById("angR").value = Math.round(d);
-				document.getElementById("angN").value = Math.round(d);
-				document.getElementById("hAng").textContent = Math.round(d) + "°";
-			}
-			function setAngFromSlider() {
-				const d = +document.getElementById("angR").value;
-				angle = (d * Math.PI) / 180;
-				document.getElementById("angN").value = Math.round(d);
-				document.getElementById("hAng").textContent = Math.round(d) + "°";
-			}
-			function setAngFromNum() {
-				let d = ((+document.getElementById("angN").value % 360) + 360) % 360;
-				angle = (d * Math.PI) / 180;
-				document.getElementById("angR").value = Math.round(d);
-				document.getElementById("hAng").textContent = Math.round(d) + "°";
+			function applyCSV() {
+				const raw = document.getElementById("csvPaste").value.trim();
+				if (!raw) {
+					toast("No CSV data to apply");
+					return;
+				}
+				const result = parseCSV(raw);
+				if (!result) return;
+				csvMap = result.map;
+				classColors = result.classColors;
+				csvLoaded = true;
+				updateStats();
+				checkRenderReady();
+				updateWarn();
+				if (imageFiles.length) previewFrame(currentFrame);
+				toast(
+					`CSV APPLIED — ${result.totalRows} ROWS ACROSS ${result.map.size} FILES`,
+				);
 			}
 
-			// ─── CSV Parsing ──────────────────────────────────────────────────────────────
+			function clearCSV() {
+				csvMap = new Map();
+				csvLoaded = false;
+				document.getElementById("csvPaste").value = "";
+				document.getElementById("csvZone").classList.remove("ready");
+				document.getElementById("csvFileLabel").textContent =
+					"▶ SELECT CSV FILE";
+				updateStats();
+				updateWarn();
+				checkRenderReady();
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+
+			// ───── CSV PARSER ────────────────────────────────────────────────────────────
 			function parseCSV(raw) {
 				const lines = raw
 					.trim()
 					.split("\n")
 					.map((l) => l.trim())
 					.filter(Boolean);
-				if (!lines.length) return [];
+				if (lines.length < 2) {
+					toast("CSV appears empty");
+					return null;
+				}
+
 				const hdr = lines[0]
 					.toLowerCase()
 					.split(",")
 					.map((h) => h.trim());
 				const g = (k) => hdr.indexOf(k);
 				const [fi, wi, hi, xi, yi, ci, ri, gi, bi] = [
-					g("file"),
-					g("width"),
-					g("height"),
-					g("x"),
-					g("y"),
-					g("class"),
-					g("r"),
-					g("g"),
-					g("b"),
-				];
-				const hasRGB = ri >= 0 && gi >= 0 && bi >= 0;
+					"file",
+					"width",
+					"height",
+					"x",
+					"y",
+					"class",
+					"r",
+					"g",
+					"b",
+				].map(g);
+
 				if ([fi, wi, hi, xi, yi, ci].some((i) => i < 0)) {
-					alert("CSV must have: file, width, height, x, y, class");
-					return [];
+					toast("CSV must have: file, width, height, x, y, class");
+					return null;
 				}
-				const rows = [];
+				const hasRGB = ri >= 0 && gi >= 0 && bi >= 0;
+
+				const map = new Map();
+				const classes = new Set();
+				let totalRows = 0;
+
 				for (let i = 1; i < lines.length; i++) {
 					const c = lines[i].split(",");
 					if (c.length < 6) continue;
 					const clamp = (v) => Math.min(255, Math.max(0, parseInt(v) || 0));
-					rows.push({
-						file: c[fi].trim(),
-						width: parseFloat(c[wi]),
-						height: parseFloat(c[hi]),
+					const fname = c[fi].trim();
+					const row = {
 						x: parseFloat(c[xi]),
 						y: parseFloat(c[yi]),
+						srcW: parseFloat(c[wi]),
+						srcH: parseFloat(c[hi]),
 						cls: c[ci].trim(),
 						r: hasRGB ? clamp(c[ri]) : null,
 						g: hasRGB ? clamp(c[gi]) : null,
 						b: hasRGB ? clamp(c[bi]) : null,
 						hasRGB,
-					});
+					};
+					classes.add(row.cls);
+					if (!map.has(fname)) map.set(fname, []);
+					map.get(fname).push(row);
+					totalRows++;
 				}
-				return rows;
+
+				// Assign palette colors to classes
+				const classColors = {};
+				[...classes].forEach((cls, i) => {
+					classColors[cls] = PAL[i % PAL.length];
+				});
+
+				return { map, classColors, totalRows, classCount: classes.size };
 			}
 
-			function avgRGB(cls, img) {
-				const pts = allRows.filter(
-					(r) => r.hasRGB && r.cls === cls && (!img || r.file === img),
-				);
-				if (!pts.length) return null;
-				const s = pts.reduce(
-					(a, r) => ({ r: a.r + r.r, g: a.g + r.g, b: a.b + r.b }),
-					{ r: 0, g: 0, b: 0 },
-				);
-				return `rgb(${Math.round(s.r / pts.length)},${Math.round(s.g / pts.length)},${Math.round(s.b / pts.length)})`;
+			// ───── PREVIEW ───────────────────────────────────────────────────────────────
+			function onScrub() {
+				currentFrame = parseInt(document.getElementById("scrubber").value);
+				previewFrame(currentFrame);
 			}
 
-			function toVertex(row, fallback) {
-				return {
-					x: (row.x / row.width) * 2 - 1,
-					y: -((row.y / row.height) * 2 - 1),
-					z: 0,
-					cls: row.cls,
-					color: row.hasRGB ? `rgb(${row.r},${row.g},${row.b})` : fallback,
+			async function previewFrame(idx) {
+				if (!imageFiles.length) return;
+				const file = imageFiles[idx];
+				const img = await loadImgFile(file);
+				const coords = csvMap.get(file.name) || [];
+
+				// Size preview canvas to fit the wrapper
+				const wrap = document.getElementById("preview-wrap");
+				const maxW = wrap.clientWidth - 20;
+				const maxH = wrap.clientHeight - 20;
+				const scale = Math.min(maxW / videoW, maxH / videoH, 1);
+				previewCanvas.width = Math.round(videoW * scale);
+				previewCanvas.height = Math.round(videoH * scale);
+
+				drawFrame(
+					pctx,
+					img,
+					coords,
+					previewCanvas.width,
+					previewCanvas.height,
+					scale,
+				);
+
+				// Update HUD
+				document.getElementById("frameLabel").textContent =
+					`${String(idx + 1).padStart(String(imageFiles.length).length, "0")} / ${imageFiles.length}`;
+				document.getElementById("hudFrameNum").textContent =
+					`FRAME ${String(idx + 1).padStart(4, "0")}`;
+				document.getElementById("hudFilename").textContent = file.name;
+			}
+
+			// ───── CORE DRAW ─────────────────────────────────────────────────────────────
+			// Draws one frame to any ctx at given canvas w/h, scale is srcW→canvasW ratio
+			function drawFrame(ctx, img, coords, cw, ch, scale) {
+				ctx.clearRect(0, 0, cw, ch);
+
+				// Background
+				if (mode === "coords") {
+					ctx.fillStyle = coordsBg;
+					ctx.fillRect(0, 0, cw, ch);
+				}
+
+				// Image layer
+				if (mode === "image" || mode === "both") {
+					ctx.drawImage(img, 0, 0, cw, ch);
+				}
+
+				// Coordinates layer
+				if (mode === "coords" || mode === "both") {
+					drawCoords(ctx, coords, cw, ch, scale);
+				}
+			}
+
+			function drawCoords(ctx, coords, cw, ch, scaleHint) {
+				if (!coords || !coords.length) return;
+				const alpha = ptOpacity;
+
+				for (const pt of coords) {
+					// Scale from source image space → canvas space
+					const sx = pt.srcW > 0 ? pt.x / pt.srcW : pt.x / videoW;
+					const sy = pt.srcH > 0 ? pt.y / pt.srcH : pt.y / videoH;
+					const px = sx * cw;
+					const py = sy * ch;
+
+					const color =
+						pt.hasRGB ?
+							`rgba(${pt.r},${pt.g},${pt.b},${alpha})`
+						:	hexToRgba(classColors[pt.cls] || "#39ff14", alpha);
+
+					const r = ptSize * (scaleHint || 1); // scale point size in preview
+					// For render canvas scaleHint=1 so ptSize is in output pixels
+
+					if (ptShape === "circle") {
+						ctx.beginPath();
+						ctx.arc(px, py, r, 0, Math.PI * 2);
+						ctx.fillStyle = color;
+						ctx.fill();
+						if (ptBorder > 0) {
+							ctx.strokeStyle = `rgba(255,255,255,0.55)`;
+							ctx.lineWidth = ptBorder * (scaleHint || 1);
+							ctx.stroke();
+						}
+					} else {
+						const s = r * 2;
+						ctx.fillStyle = color;
+						ctx.fillRect(px - r, py - r, s, s);
+						if (ptBorder > 0) {
+							ctx.strokeStyle = `rgba(255,255,255,0.55)`;
+							ctx.lineWidth = ptBorder * (scaleHint || 1);
+							ctx.strokeRect(px - r, py - r, s, s);
+						}
+					}
+				}
+			}
+
+			// ───── RENDER ────────────────────────────────────────────────────────────────
+			async function startRender() {
+				if (!imageFiles.length) return;
+				if (recording) return;
+
+				recording = true;
+				cancelFlag = false;
+				videoBlob = null;
+				recordedChunks = [];
+
+				setRenderUI(true);
+				document.getElementById("render-overlay").classList.add("active");
+				document.getElementById("dlBtn").disabled = true;
+				document.getElementById("dlBtn").style.display = "none";
+
+				// Detect best supported mime
+				const mimeType =
+					["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(
+						(m) => MediaRecorder.isTypeSupported(m),
+					) || "video/webm";
+
+				const stream = renderCanvas.captureStream(renderFps);
+				mediaRecorder = new MediaRecorder(stream, {
+					mimeType,
+					videoBitsPerSecond: 8_000_000,
+				});
+				mediaRecorder.ondataavailable = (e) => {
+					if (e.data.size > 0) recordedChunks.push(e.data);
 				};
+				mediaRecorder.onstop = () => {
+					videoBlob = new Blob(recordedChunks, { type: "video/webm" });
+					onRenderComplete();
+				};
+
+				mediaRecorder.start();
+				setProgress(0, `RENDERING FRAME 0 / ${imageFiles.length}`);
+
+				const frameDuration = 1000 / renderFps;
+				let lastFrameTime = performance.now();
+
+				for (let i = 0; i < imageFiles.length; i++) {
+					if (cancelFlag) break;
+
+					const file = imageFiles[i];
+					const img = await loadImgFile(file);
+					const coords = csvMap.get(file.name) || [];
+
+					// Draw to render canvas at full resolution
+					drawFrame(rctx, img, coords, videoW, videoH, 1);
+
+					// Update preview too
+					await previewFrame(i);
+					document.getElementById("scrubber").value = i;
+					currentFrame = i;
+
+					// Update render overlay
+					document.getElementById("roSub").textContent =
+						`FRAME ${i + 1} / ${imageFiles.length} — ${file.name}`;
+					setProgress(
+						(i + 1) / imageFiles.length,
+						`RENDERING ${i + 1} / ${imageFiles.length} — ${Math.round(((i + 1) / imageFiles.length) * 100)}%`,
+					);
+
+					// Pace to fps
+					const now = performance.now();
+					const elapsed = now - lastFrameTime;
+					const wait = Math.max(0, frameDuration - elapsed);
+					if (wait > 0) await sleep(wait);
+					lastFrameTime = performance.now();
+				}
+
+				mediaRecorder.stop();
 			}
 
-			// ─── UI ───────────────────────────────────────────────────────────────────────
-			function buildUI() {
-				const images = [...new Set(allRows.map((r) => r.file))];
-				const classes = [...new Set(allRows.map((r) => r.cls))];
+			function onRenderComplete() {
+				recording = false;
+				document.getElementById("render-overlay").classList.remove("active");
+				setRenderUI(false);
 
-				classRepColor = {};
-				classes.forEach((c, i) => {
-					classRepColor[c] = avgRGB(c) || PAL[i % PAL.length];
-				});
-				activeClasses = new Set(classes);
-
-				// Image tabs
-				const tabEl = document.getElementById("imgTabs");
-				tabEl.innerHTML = "";
-				images.forEach((img, i) => {
-					const b = document.createElement("button");
-					b.className = "tab" + (i === 0 ? " active" : "");
-					b.textContent = b.title = img;
-					b.onclick = () => selectImage(img, b);
-					tabEl.appendChild(b);
-				});
-				activeImage = images[0] || null;
-
-				document.getElementById("stImg").textContent = images.length;
-				document.getElementById("stCls").textContent = classes.length;
-				document.getElementById("stTot").textContent = allRows.length;
-
-				buildLegend();
-				refreshPoints();
-				document.getElementById("no-data").style.display = "none";
-			}
-
-			function buildLegend() {
-				const el = document.getElementById("legend");
-				el.innerHTML = "";
-				const cls = [
-					...new Set(
-						allRows.filter((r) => r.file === activeImage).map((r) => r.cls),
-					),
-				];
-				if (!cls.length) {
-					el.innerHTML = '<span class="empty">none</span>';
+				if (cancelFlag) {
+					setProgress(0, "CANCELLED");
+					toast("RENDER CANCELLED");
 					return;
 				}
-				cls.forEach((c) => {
-					const count = allRows.filter(
-						(r) => r.file === activeImage && r.cls === c,
-					).length;
-					const col = avgRGB(c, activeImage) || classRepColor[c];
-					const on = activeClasses.has(c);
-					const d = document.createElement("div");
-					d.className = "leg-item" + (on ? " on" : "");
-					d.innerHTML = `
-      <div class="leg-dot" style="background:${col};box-shadow:0 0 5px ${col}88"></div>
-      <span style="color:${col}">${c}</span>
-      <span class="leg-ct">${count}pt</span>`;
-					d.onclick = () => {
-						if (activeClasses.has(c)) activeClasses.delete(c);
-						else activeClasses.add(c);
-						d.classList.toggle("on");
-						refreshPoints();
+
+				setProgress(
+					1,
+					`DONE — ${(videoBlob.size / 1024 / 1024).toFixed(1)} MB`,
+				);
+				document.getElementById("dlBtn").disabled = false;
+				document.getElementById("dlBtn").style.display = "inline-block";
+				toast(
+					`RENDER COMPLETE — ${imageFiles.length} FRAMES — ${(videoBlob.size / 1024 / 1024).toFixed(1)} MB`,
+				);
+			}
+
+			function cancelRender() {
+				if (!recording) return;
+				cancelFlag = true;
+				if (mediaRecorder && mediaRecorder.state !== "inactive")
+					mediaRecorder.stop();
+			}
+
+			function downloadVideo() {
+				if (!videoBlob) return;
+				const a = document.createElement("a");
+				a.href = URL.createObjectURL(videoBlob);
+				a.download = `coordinate_render_${renderFps}fps_${mode}.webm`;
+				a.click();
+				URL.revokeObjectURL(a.href);
+			}
+
+			// ───── CONTROLS ──────────────────────────────────────────────────────────────
+			function setMode(el) {
+				document
+					.querySelectorAll(".mode-opt")
+					.forEach((e) => e.classList.remove("sel"));
+				el.classList.add("sel");
+				mode = el.dataset.mode;
+				document.getElementById("infoMode").textContent = el.textContent.trim();
+				updateWarn();
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+
+			function setShape(el) {
+				document
+					.querySelectorAll(".shape-btn")
+					.forEach((e) => e.classList.remove("sel"));
+				el.classList.add("sel");
+				ptShape = el.dataset.shape;
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+
+			function onFps() {
+				renderFps = parseInt(document.getElementById("fpsR").value);
+				document.getElementById("fpsN").value = renderFps;
+				document.getElementById("infoFps").textContent = renderFps;
+				updateHeaderStats();
+				updateStats();
+			}
+			function onFpsN() {
+				renderFps = Math.max(
+					1,
+					Math.min(60, parseInt(document.getElementById("fpsN").value) || 24),
+				);
+				document.getElementById("fpsR").value = renderFps;
+				document.getElementById("infoFps").textContent = renderFps;
+				updateHeaderStats();
+				updateStats();
+			}
+			function onSz() {
+				ptSize = parseInt(document.getElementById("szR").value);
+				document.getElementById("szV").textContent = ptSize;
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+			function onOp() {
+				ptOpacity = parseInt(document.getElementById("opR").value) / 100;
+				document.getElementById("opV").textContent =
+					Math.round(ptOpacity * 100) + "%";
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+			function onBd() {
+				ptBorder = parseFloat(document.getElementById("bdR").value);
+				document.getElementById("bdV").textContent = ptBorder + "px";
+				if (imageFiles.length) previewFrame(currentFrame);
+			}
+			function onCb() {
+				coordsBg = document.getElementById("coordsBg").value;
+				document.getElementById("cbV").textContent = coordsBg;
+				if (mode === "coords" && imageFiles.length) previewFrame(currentFrame);
+			}
+
+			// ───── HELPERS ────────────────────────────────────────────────────────────────
+			function loadImgFile(file) {
+				return new Promise((res, rej) => {
+					const url = URL.createObjectURL(file);
+					const img = new Image();
+					img.onload = () => {
+						URL.revokeObjectURL(url);
+						res(img);
 					};
-					el.appendChild(d);
+					img.onerror = rej;
+					img.src = url;
 				});
 			}
 
-			function selectImage(img, btn) {
-				activeImage = img;
-				document
-					.querySelectorAll(".tab")
-					.forEach((t) => t.classList.remove("active"));
-				btn.classList.add("active");
-				buildLegend();
-				refreshPoints();
+			function hexToRgba(hex, alpha) {
+				const r = parseInt(hex.slice(1, 3), 16);
+				const g = parseInt(hex.slice(3, 5), 16);
+				const b = parseInt(hex.slice(5, 7), 16);
+				return `rgba(${r},${g},${b},${alpha})`;
 			}
 
-			function refreshPoints() {
-				const fb = {};
-				[...new Set(allRows.map((r) => r.cls))].forEach(
-					(c, i) => (fb[c] = PAL[i % PAL.length]),
-				);
-				vsActive = allRows
-					.filter((r) => r.file === activeImage && activeClasses.has(r.cls))
-					.map((r) => toVertex(r, fb[r.cls]));
-				document.getElementById("stVis").textContent = vsActive.length;
-				document.getElementById("hPts").textContent = vsActive.length + " PTS";
+			function sleep(ms) {
+				return new Promise((r) => setTimeout(r, ms));
 			}
 
-			// ─── Rendering ────────────────────────────────────────────────────────────────
-			function clearC() {
-				ctx.fillStyle = bgColor;
-				ctx.fillRect(0, 0, game.width, game.height);
-				ctx.strokeStyle = "rgba(40,70,40,0.15)";
-				ctx.lineWidth = 0.5;
-				const step = Math.round(Math.min(game.width, game.height) / 14);
-				for (let x = 0; x < game.width; x += step) {
-					ctx.beginPath();
-					ctx.moveTo(x, 0);
-					ctx.lineTo(x, game.height);
-					ctx.stroke();
-				}
-				for (let y = 0; y < game.height; y += step) {
-					ctx.beginPath();
-					ctx.moveTo(0, y);
-					ctx.lineTo(game.width, y);
-					ctx.stroke();
-				}
+			function setProgress(frac, label) {
+				document.getElementById("progress-bar-fill").style.width =
+					(frac * 100).toFixed(1) + "%";
+				document.getElementById("progress-label").textContent = label;
 			}
 
-			// Projection: maps -1..1 to canvas with uniform scale preserving aspect
-			function toScreen(p) {
-				const scale = Math.min(game.width, game.height) * 0.42;
-				return {
-					x: game.width / 2 + p.x * scale,
-					y: game.height / 2 - p.y * scale,
-				};
-			}
-			function proj({ x, y, z }) {
-				return { x: x / z, y: y / z };
-			}
-			function transZ({ x, y, z }, d) {
-				return { x, y, z: z + d };
-			}
-			function rotXZ({ x, y, z }, a) {
-				const c = Math.cos(a),
-					s = Math.sin(a);
-				return { x: x * c - z * s, y, z: x * s + z * c };
+			function setRenderUI(isRendering) {
+				document.getElementById("renderBtn").disabled = isRendering;
+				document.getElementById("cancelBtn").disabled = !isRendering;
+				document.getElementById("cancelBtn").style.display =
+					isRendering ? "inline-block" : "none";
+				document.getElementById("renderBtn").style.display =
+					isRendering ? "none" : "inline-block";
+				document.getElementById("scrubber").disabled = isRendering;
 			}
 
-			function drawPt(sp, color, sz, glow) {
-				if (glow > 0) {
-					ctx.shadowColor = color;
-					ctx.shadowBlur = glow;
-				}
-				ctx.fillStyle = color;
-				ctx.fillRect(sp.x - sz / 2, sp.y - sz / 2, sz, sz);
-				if (glow > 0) ctx.shadowBlur = 0;
+			function checkRenderReady() {
+				const ok = imageFiles.length > 0;
+				document.getElementById("renderBtn").disabled = !ok;
 			}
 
-			// ─── Frame ────────────────────────────────────────────────────────────────────
-			function frame() {
-				if (rotating && !dragging) {
-					angle += Math.PI * 0.12 * (1 / FPS) * speedMult;
-					syncAngleUI();
-				}
-
-				clearC();
-
-				// Crosshair
-				ctx.strokeStyle = "rgba(57,255,20,0.07)";
-				ctx.lineWidth = 1;
-				const cx = game.width / 2,
-					cy = game.height / 2;
-				ctx.beginPath();
-				ctx.moveTo(cx - 28, cy);
-				ctx.lineTo(cx + 28, cy);
-				ctx.stroke();
-				ctx.beginPath();
-				ctx.moveTo(cx, cy - 28);
-				ctx.lineTo(cx, cy + 28);
-				ctx.stroke();
-
-				// Outer border
-				ctx.strokeStyle = "rgba(57,255,20,0.04)";
-				ctx.strokeRect(1, 1, game.width - 2, game.height - 2);
-
-				if (vsActive.length > 0) {
-					let drawn = 0;
-					for (const v of vsActive) {
-						const rot = rotXZ(v, angle);
-						const tr = transZ(rot, dz);
-						if (tr.z <= 0.01) continue; // behind camera guard
-						const sp = toScreen(proj(tr));
-						// Cull points way outside viewport
-						if (
-							sp.x < -50 ||
-							sp.x > game.width + 50 ||
-							sp.y < -50 ||
-							sp.y > game.height + 50
-						)
-							continue;
-						drawPt(sp, v.color, ptSize, glowAmt);
-						drawn++;
-					}
-					document.getElementById("h-bl").textContent =
-						drawn < vsActive.length ?
-							`${drawn}/${vsActive.length} visible`
-						:	"";
-					document.getElementById("stVis").textContent = drawn;
-				}
-
-				setTimeout(frame, 1000 / FPS);
+			function updateWarn() {
+				const needsCSV = (mode === "coords" || mode === "both") && !csvLoaded;
+				const warn = document.getElementById("infoWarn");
+				warn.style.display = needsCSV ? "inline" : "none";
 			}
 
-			// ─── Control handlers ─────────────────────────────────────────────────────────
-			function toggleRot() {
-				rotating = !rotating;
-				const b = document.getElementById("rotBtn");
-				b.textContent = rotating ? "ON" : "OFF";
-				b.classList.toggle("on", rotating);
-			}
-			function onSpd() {
-				speedMult = +document.getElementById("spdR").value / 6;
-				document.getElementById("spdV").textContent =
-					document.getElementById("spdR").value;
-			}
-			function onDz() {
-				dz = +document.getElementById("dzR").value / 10;
-				document.getElementById("dzV").textContent = dz.toFixed(1);
-			}
-			function onSz() {
-				ptSize = +document.getElementById("szR").value;
-				document.getElementById("szV").textContent = ptSize;
-			}
-			function onGl() {
-				glowAmt = +document.getElementById("glR").value;
-				document.getElementById("glV").textContent = glowAmt;
-			}
-			function onBgChange() {
-				bgColor = document.getElementById("bgPicker").value;
-				document.getElementById("bgVal").textContent = bgColor;
+			function updateHeaderStats() {
+				const dur =
+					imageFiles.length > 0 ?
+						(imageFiles.length / renderFps).toFixed(1) + "s"
+					:	"0.0s";
+				document.getElementById("hFrames").textContent =
+					imageFiles.length + " FRAMES";
+				document.getElementById("hRes").textContent =
+					videoW > 0 ? `${videoW}×${videoH}` : "–";
+				document.getElementById("hDur").textContent = dur;
 			}
 
-			function parseAndLoad() {
-				const raw = document.getElementById("csvIn").value.trim();
-				if (!raw) return;
-				allRows = parseCSV(raw);
-				if (allRows.length) buildUI();
+			function updateStats() {
+				const matched =
+					imageFiles.length ?
+						imageFiles.filter((f) => csvMap.has(f.name)).length
+					:	0;
+				const dur =
+					imageFiles.length > 0 ?
+						(imageFiles.length / renderFps).toFixed(1) + "s"
+					:	"0.0s";
+				const cls = Object.keys(classColors).length;
+
+				document.getElementById("stFrames").textContent = imageFiles.length;
+				document.getElementById("stMatched").textContent = matched;
+				document.getElementById("stMatched").className =
+					"sv" +
+					(matched < imageFiles.length && matched > 0 ? " warn"
+					: matched === imageFiles.length && matched > 0 ? " ok"
+					: "");
+				document.getElementById("stClasses").textContent = cls;
+				document.getElementById("stDur").textContent = dur;
+				document.getElementById("infoRes").textContent =
+					videoW > 0 ? `${videoW}×${videoH}` : "–";
 			}
 
-			function clearAll() {
-				allRows = [];
-				vsActive = [];
-				document.getElementById("csvIn").value = "";
-				document.getElementById("imgTabs").innerHTML =
-					'<span class="empty">none loaded</span>';
-				document.getElementById("legend").innerHTML =
-					'<span class="empty">none loaded</span>';
-				["stVis", "stTot", "stCls", "stImg"].forEach(
-					(id) => (document.getElementById(id).textContent = "0"),
-				);
-				document.getElementById("hPts").textContent = "0 PTS";
-				document.getElementById("no-data").style.display = "";
+			function toast(msg) {
+				const t = document.getElementById("toast");
+				t.textContent = msg;
+				t.classList.add("show");
+				setTimeout(() => t.classList.remove("show"), 2800);
 			}
 
-			// ─── Demo data ────────────────────────────────────────────────────────────────
-			const DEMO = `file,width,height,x,y,class,r,g,b
-mario.jpg,1600,900,721.999,110.638,hat,220,40,40
-mario.jpg,1600,900,806.993,63.852,hat,215,38,35
-mario.jpg,1600,900,875.509,179.491,hat,228,44,40
-mario.jpg,1600,900,760.000,145.000,hat,222,42,38
-mario.jpg,1600,900,690.000,120.000,hat,218,39,37
-mario.jpg,1600,900,640.000,300.000,overalls,60,100,220
-mario.jpg,1600,900,700.000,350.000,overalls,55,95,215
-mario.jpg,1600,900,760.000,320.000,overalls,65,105,225
-mario.jpg,1600,900,820.000,370.000,overalls,58,98,218
-mario.jpg,1600,900,580.000,340.000,overalls,62,102,222
-mario.jpg,1600,900,730.000,410.000,overalls,57,96,216
-mario.jpg,1600,900,500.000,450.000,skin,240,195,150
-mario.jpg,1600,900,560.000,420.000,skin,245,200,155
-mario.jpg,1600,900,620.000,480.000,skin,238,192,148
-mario.jpg,1600,900,800.000,200.000,skin,242,197,152
-mario.jpg,1600,900,850.000,260.000,skin,244,199,153
-school.JPG,1640,1266,798.041,176.744,cookies,210,140,70
-school.JPG,1640,1266,515.016,223.102,cookies,205,135,65
-school.JPG,1640,1266,539.415,310.937,cookies,215,145,75
-school.JPG,1640,1266,807.801,276.779,cookies,208,138,68
-school.JPG,1640,1266,1134.74,298.738,cookies,212,142,72
-school.JPG,1640,1266,1134.74,245.061,cookies,200,130,60
-school.JPG,1640,1266,973.778,299.969,desk,160,130,100
-school.JPG,1640,1266,993.367,306.331,desk,155,125,95
-school.JPG,1640,1266,1012.630,309.541,desk,165,135,105
-school.JPG,1640,1266,1031.890,312.752,desk,158,128,98
-school.JPG,1640,1266,600.000,500.000,window,200,220,240
-school.JPG,1640,1266,650.000,480.000,window,195,215,238
-school.JPG,1640,1266,700.000,510.000,window,205,225,242`;
-
-			function loadDemo() {
-				document.getElementById("csvIn").value = DEMO;
-				parseAndLoad();
-			}
-
-			// ─── Boot ─────────────────────────────────────────────────────────────────────
-			onDz();
-			onSz();
-			onGl();
-			frame();
+			// Handle window resize → re-preview
+			window.addEventListener("resize", () => {
+				if (imageFiles.length) previewFrame(currentFrame);
+			});
 		</script>
 	</body>
 </html>
